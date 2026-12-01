@@ -18,11 +18,11 @@ import { useHskNotifications } from '../../hooks/useHskNotifications';
 import { useIsMobile } from '../../hooks/useIsMobile';
 
 const ALL_TABS = [
-  { id: 'messages', label: 'Messages', icon: '💬' },
-  { id: 'handovers', label: 'Handovers', icon: '📝' },
-  { id: 'requests', label: 'Requests', icon: '📋' },
-  { id: 'rooms', label: 'Rooms', icon: '🚪' },
-  { id: 'alerts', label: 'Alerts', icon: '🔔' },
+  { id: 'messages', label: 'Messages', icon: 'chat_bubble' },
+  { id: 'handovers', label: 'Handovers', icon: 'assignment' },
+  { id: 'requests', label: 'Requests', icon: 'checklist' },
+  { id: 'rooms', label: 'Rooms', icon: 'meeting_room' },
+  { id: 'alerts', label: 'Alerts', icon: 'notifications' },
 ];
 
 export default function HskPanelContent({
@@ -112,7 +112,7 @@ export default function HskPanelContent({
               className={tab === t.id ? 'active' : ''}
               onClick={() => setTab(t.id)}
             >
-              <span>{t.icon}</span>
+              <span className="material-symbols-outlined">{t.icon}</span>
               {t.label}
               {t.id === 'messages' && msgUnread > 0 && (
                 <span className="hsk-tab-badge">{msgUnread}</span>

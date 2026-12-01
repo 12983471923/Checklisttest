@@ -22,7 +22,10 @@ import {
   formatLastUpdated,
   getPendingPlaces,
   getLocalExploreContent,
+  getMigrationPreview,
+  migrateExploreContent,
 } from '../firebase/exploreContent';
+import { EXPLORE_SEED } from '../data/exploreSeedData';
 import './explore-admin.css';
 
 const SaveStatus = ({ status }) => {
@@ -198,6 +201,58 @@ const PlaceEditor = ({ place, categories, onSave, onDelete, onMove, onToggle, ca
                 onCommit={(tags) => saveField('tags', tags)}
               />
             </label>
+            <label>
+              Latitude
+              <input
+                className="admin-input"
+                type="number"
+                step="0.0001"
+                value={Array.isArray(draft.coords) ? draft.coords[0] : ''}
+                placeholder="55.6816"
+                onChange={(e) => {
+                  const lat = parseFloat(e.target.value);
+                  const lng = Array.isArray(draft.coords) ? draft.coords[1] : '';
+                  setField('coords', isNaN(lat) ? null : [lat, typeof lng === 'number' ? lng : null]);
+                }}
+                onBlur={() => saveField('coords', draft.coords)}
+              />
+            </label>
+            <label>
+              Longitude
+              <input
+                className="admin-input"
+                type="number"
+                step="0.0001"
+                value={Array.isArray(draft.coords) ? draft.coords[1] : ''}
+                placeholder="12.5290"
+                onChange={(e) => {
+                  const lng = parseFloat(e.target.value);
+                  const lat = Array.isArray(draft.coords) ? draft.coords[0] : '';
+                  setField('coords', isNaN(lng) ? null : [typeof lat === 'number' ? lat : null, lng]);
+                }}
+                onBlur={() => saveField('coords', draft.coords)}
+              />
+            </label>
+            <label className="full-width explore-admin-coords-row">
+              <span>
+                <input
+                  type="checkbox"
+                  checked={!!draft.coordsVerified}
+                  onChange={(e) => { setField('coordsVerified', e.target.checked); saveField('coordsVerified', e.target.checked); }}
+                />
+                {' '}Coordinates verified by staff (uncheck = approximate)
+              </span>
+              {Array.isArray(draft.coords) && draft.coords[0] && draft.coords[1] && (
+                <a
+                  className="explore-verify-map-link"
+                  href={`https://www.openstreetmap.org/?mlat=${draft.coords[0]}&mlon=${draft.coords[1]}#map=16/${draft.coords[0]}/${draft.coords[1]}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Verify on map ↗
+                </a>
+              )}
+            </label>
           </div>
 
           {Object.keys(place.manualOverrides || {}).filter((k) => place.manualOverrides[k]).length > 0 && (
@@ -232,6 +287,8 @@ const ExploreAdminSection = () => {
   const [activeCategory, setActiveCategory] = useState('attractions');
   const [view, setView] = useState('content');
   const [syncWarning, setSyncWarning] = useState('');
+  const [migratePreview, setMigratePreview] = useState(null);
+  const [migrating, setMigrating] = useState(false);
   const statusTimer = useRef(null);
 
   const editor = useMemo(
@@ -361,6 +418,14 @@ const ExploreAdminSection = () => {
           <button type="button" className={view === 'categories' ? 'active' : ''} onClick={() => setView('categories')}>
             Categories
           </button>
+          {isManager && (
+            <button type="button" className={view === 'migrate' ? 'active' : ''} onClick={() => {
+              setView('migrate');
+              if (activeContent) setMigratePreview(getMigrationPreview(activeContent, EXPLORE_SEED));
+            }}>
+              Seed data
+            </button>
+          )}
         </div>
         <div className="explore-admin-toolbar-actions">
           <button
@@ -373,6 +438,50 @@ const ExploreAdminSection = () => {
           </button>
         </div>
       </div>
+
+      {view === 'migrate' && isManager && (
+        <div className="explore-admin-migrate-panel">
+          <h3>Seed data migration</h3>
+          <p>Adds new places and categories from the built-in seed. Never overwrites existing places, manual edits, or verified coordinates. Only fills empty coordinates from seed data.</p>
+          {migratePreview && (
+            <div className="explore-admin-migrate-preview">
+              <ul>
+                <li><strong>{migratePreview.newPlaces.length}</strong> new places to add</li>
+                <li><strong>{migratePreview.newCategories.length}</strong> new categories to add</li>
+                <li><strong>{migratePreview.coordUpdates.length}</strong> existing places to receive coordinates</li>
+              </ul>
+              {migratePreview.newPlaces.length === 0 && migratePreview.newCategories.length === 0 && migratePreview.coordUpdates.length === 0 ? (
+                <p className="explore-admin-migrate-nothing">Already up to date — no changes needed.</p>
+              ) : (
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-primary"
+                  disabled={migrating}
+                  onClick={async () => {
+                    if (!window.confirm(`Apply migration? This will add ${migratePreview.newPlaces.length} places, ${migratePreview.newCategories.length} categories, and fill coordinates for ${migratePreview.coordUpdates.length} places. No existing data will be overwritten.`)) return;
+                    setMigrating(true);
+                    flash('saving');
+                    try {
+                      const next = await migrateExploreContent(activeContent, EXPLORE_SEED);
+                      setContent(next);
+                      setMigratePreview(getMigrationPreview(next, EXPLORE_SEED));
+                      flash('saved');
+                    } catch (err) {
+                      console.error(err);
+                      setSyncWarning(err.message || 'Migration failed.');
+                      flash('error');
+                    } finally {
+                      setMigrating(false);
+                    }
+                  }}
+                >
+                  {migrating ? 'Applying…' : 'Apply migration'}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {view === 'pending' && (
         <div className="explore-admin-pending-list">

@@ -16,8 +16,8 @@
     margin: 0;
     padding: max(12px, env(safe-area-inset-top)) 16px 10px;
     flex-shrink: 0;
-    border-bottom: 1px solid var(--ios-separator, rgba(60, 60, 67, 0.12));
-    background: var(--ios-card, #fff);
+    border-bottom: 1px solid var(--ft-outline-variant);
+    background: var(--ft-surface);
   }
 
   .hsk-app--portal .hsk-header h1 {
@@ -61,7 +61,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: var(--ios-bg, #f5f5f7);
+    background: var(--ft-background);
   }
 
   .hsk-mobile-panel-header {
@@ -74,7 +74,7 @@
     margin: 0;
     font-size: 1.1rem;
     font-weight: 700;
-    color: var(--ios-label, #1d1d1f);
+    color: var(--ft-on-surface);
   }
 
   .hsk-mobile-panel .hsk-panel-content,
@@ -124,7 +124,7 @@
     border: none;
     border-radius: 12px;
     background: transparent;
-    color: var(--ios-secondary-label, #6e6e73);
+    color: var(--ft-secondary);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
@@ -132,8 +132,8 @@
   }
 
   .hsk-mobile-nav-item.is-active {
-    color: var(--ios-label, #1d1d1f);
-    background: var(--ios-fill, rgba(120, 120, 128, 0.12));
+    color: var(--ft-on-surface);
+    background: var(--ft-surface-container-low);
   }
 
   .hsk-mobile-nav-icon {
@@ -162,7 +162,7 @@
     font-weight: 700;
     line-height: 18px;
     text-align: center;
-    border: 2px solid var(--ios-card, #fff);
+    border: 2px solid var(--ft-surface);
   }
 
   /* Messenger styles → see mobile/chat/messenger-chat.css */

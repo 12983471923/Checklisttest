@@ -16,7 +16,10 @@ import {
   subscribeToWakeUpCalls,
   saveBreakfastTimes as saveBreakfastTimesToDB,
   getBreakfastTimes,
-  subscribeToBreakfastTimes,
+  subscribeToBreakfastSchedule,
+  getActiveTimesFromSchedule,
+  updateActiveBreakfastTimes,
+  DEFAULT_WEEKDAY_TIMES,
   subscribeToPricingInfo,
   DEFAULT_PRICING,
 } from "./firebase/database";
@@ -29,6 +32,7 @@ import FloatingHskWidget from "./components/hsk/FloatingHskWidget";
 import AdminPanel from "./components/AdminPanel";
 import WeatherWidget from "./components/WeatherWidget";
 import FloatingMapButton from "./components/FloatingMapButton";
+import FloatingFlightsButton from "./components/FloatingFlightsButton";
 import ThemeToggle from "./components/ThemeToggle";
 import 'leaflet/dist/leaflet.css';
 import "./App.css";
@@ -195,7 +199,8 @@ function ChecklistApp({ userProfile, currentUser }) {
     notes: '',
     date: new Date().toISOString().split('T')[0]
   });
-  const [breakfastTimes, setBreakfastTimes] = useState({ start: '07:00', end: '11:00' });
+  const [breakfastSchedule, setBreakfastSchedule] = useState({ weekday: DEFAULT_WEEKDAY_TIMES, weekend: { start: '07:00', end: '11:00' } });
+  const [breakfastTimes, setBreakfastTimes] = useState({ ...DEFAULT_WEEKDAY_TIMES });
   const [pricingInfo, setPricingInfo] = useState({ ...DEFAULT_PRICING });
   const [showBreakfastModal, setShowBreakfastModal] = useState(false);
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
@@ -220,7 +225,10 @@ function ChecklistApp({ userProfile, currentUser }) {
   useEffect(() => {
     const unsubscribeHandovers = subscribeToHandoverNotes(setSavedHandovers);
     const unsubscribeWakeUpCalls = subscribeToWakeUpCalls(setWakeUpCalls);
-    const unsubscribeBreakfastTimes = subscribeToBreakfastTimes(setBreakfastTimes);
+    const unsubscribeBreakfastTimes = subscribeToBreakfastSchedule((schedule) => {
+      setBreakfastSchedule(schedule);
+      setBreakfastTimes(getActiveTimesFromSchedule(schedule));
+    });
     const unsubscribePricingInfo = subscribeToPricingInfo(setPricingInfo);
 
     // Load handover notes for current date
@@ -233,6 +241,14 @@ function ChecklistApp({ userProfile, currentUser }) {
       unsubscribePricingInfo();
     };
   }, []);
+
+  // Re-derive active breakfast times when the Copenhagen date rolls over (checked every minute).
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setBreakfastTimes(getActiveTimesFromSchedule(breakfastSchedule));
+    }, 60 * 1000);
+    return () => clearInterval(interval);
+  }, [breakfastSchedule]);
 
   // Load handover notes when date changes
   useEffect(() => {
@@ -330,6 +346,10 @@ function ChecklistApp({ userProfile, currentUser }) {
 
   const handleMobileExplore = useCallback(() => {
     document.querySelector('.floating-map-button')?.click();
+  }, []);
+
+  const handleMobileFlights = useCallback(() => {
+    document.querySelector('.floating-flights-button')?.click();
   }, []);
 
   const navItems = useMemo(() => {
@@ -524,22 +544,25 @@ function ChecklistApp({ userProfile, currentUser }) {
   // Breakfast time functions
   const saveBreakfastTimes = useCallback(async () => {
     try {
-      await saveBreakfastTimesToDB(breakfastTimes);
+      // Update only today's slot (weekday or weekend); preserve the other.
+      const updatedSchedule = updateActiveBreakfastTimes(breakfastSchedule, breakfastTimes);
+      await saveBreakfastTimesToDB(updatedSchedule);
       setShowBreakfastModal(false);
     } catch (error) {
       console.error('Error saving breakfast times:', error);
       alert('Failed to save breakfast times. Please try again.');
     }
-  }, [breakfastTimes]);
+  }, [breakfastSchedule, breakfastTimes]);
 
   const cancelBreakfastEdit = useCallback(async () => {
     try {
-      const savedTimes = await getBreakfastTimes();
-      setBreakfastTimes(savedTimes);
+      const schedule = await getBreakfastTimes();
+      setBreakfastSchedule(schedule);
+      setBreakfastTimes(getActiveTimesFromSchedule(schedule));
       setShowBreakfastModal(false);
     } catch (error) {
       console.error('Error getting breakfast times:', error);
-      setBreakfastTimes({ start: '07:00', end: '11:00' });
+      setBreakfastTimes({ ...DEFAULT_WEEKDAY_TIMES });
       setShowBreakfastModal(false);
     }
   }, []);
@@ -791,10 +814,14 @@ function ChecklistApp({ userProfile, currentUser }) {
           </div>
           <div className="app-top-bar-header-actions">
             {isAdmin && (
-              <button type="button" className="ft-top-link" onClick={() => setShowAdmin(true)}>Admin</button>
+              <button type="button" className="ft-icon-btn" onClick={() => setShowAdmin(true)} title="Admin panel" aria-label="Admin panel">
+                <span className="material-symbols-outlined">admin_panel_settings</span>
+              </button>
             )}
             {activeView === 'checklist' && (
-              <button type="button" className="ft-top-link" onClick={handleResetAll}>Reset All</button>
+              <button type="button" className="ft-icon-btn" onClick={handleResetAll} title="Reset all tasks" aria-label="Reset all tasks">
+                <span className="material-symbols-outlined">restart_alt</span>
+              </button>
             )}
             <button
               type="button"
@@ -818,13 +845,20 @@ function ChecklistApp({ userProfile, currentUser }) {
           <section className="frotask-checklist-header">
             <div className="frotask-checklist-heading">
               <h3 className="frotask-checklist-title">{shift} Checklist</h3>
-              <div className="frotask-checklist-progress-row">
+              <div className="frotask-progress-stat">
+                <div className="frotask-progress-stat-top">
+                  <div className="frotask-progress-stat-left">
+                    <span className="frotask-progress-stat-pct">{percent}<span className="frotask-progress-stat-sign">%</span></span>
+                    <span className="frotask-progress-stat-count">{tasks.filter((t) => t.completed).length} of {tasks.length} tasks</span>
+                  </div>
+                  <div className="frotask-progress-stat-meta">
+                    <strong>{displayName}</strong>
+                    <span>{new Date().toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                  </div>
+                </div>
                 <div className="frotask-checklist-progress-track">
                   <div className="frotask-checklist-progress-fill" style={{ width: `${percent}%` }} />
                 </div>
-                <span className="frotask-checklist-progress-label">
-                  {percent}% COMPLETE ({tasks.filter((t) => t.completed).length}/{tasks.length} TASKS)
-                </span>
               </div>
               <div className="app-shift-selector frotask-mobile-shift-selector">
                 {Object.keys(checklists).map((shiftName) => (
@@ -896,7 +930,7 @@ function ChecklistApp({ userProfile, currentUser }) {
           {instructions && instructions.trim() && (
             <div className="shift-instructions-card">
               <div className="shift-instructions-title">
-                <span role="img" aria-label="clipboard">📋</span> {shift} Shift Notes
+                <span className="material-symbols-outlined" aria-hidden="true">assignment</span> {shift} Shift Notes
               </div>
               <p className="shift-instructions-text">{instructions}</p>
             </div>
@@ -928,10 +962,16 @@ function ChecklistApp({ userProfile, currentUser }) {
                   </label>
 
                   <div className="frotask-task-main">
-                    <div className={`frotask-task-icon ${isInProgress || isCritical ? 'is-active' : ''}`}>
-                      <span className="material-symbols-outlined">
-                        {isCritical ? 'priority_high' : isInProgress ? 'pending' : 'task_alt'}
-                      </span>
+                    <div
+                      className={`frotask-task-icon ${isInProgress || isCritical ? 'is-active' : ''}`}
+                      onClick={() => { if (!task.completed) toggleTask(task.id); }}
+                      role={task.completed ? undefined : 'button'}
+                      tabIndex={task.completed ? undefined : 0}
+                      onKeyDown={(e) => { if (!task.completed && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleTask(task.id); } }}
+                      aria-label={task.completed ? undefined : `Mark "${task.text}" as complete`}
+                      style={!task.completed ? { cursor: 'pointer' } : undefined}
+                    >
+                      {task.completed && <span className="material-symbols-outlined">task_alt</span>}
                     </div>
                     <div className="frotask-task-content">
                       <div className="frotask-task-title-row">
@@ -974,14 +1014,14 @@ function ChecklistApp({ userProfile, currentUser }) {
                           disabled={task.completed || (isInProgress && !isMine)}
                           title={isInProgress && !isMine ? `${task.inProgressBy} is working on this task` : isMine ? "Stop working on this task" : "Start working on this task"}
                         >
-                          {isMine ? 'Finish Task' : isInProgress ? task.inProgressBy : 'Start Task'}
+                          {isMine ? 'Finish Task' : isInProgress ? task.inProgressBy : 'Work'}
                         </button>
                         <button
                           className="info-btn"
                           onClick={() => setShowInfo(showInfo === task.id ? null : task.id)}
                           aria-label={`${showInfo === task.id ? 'Hide' : 'Show'} information for ${task.text}`}
                         >
-                          i
+                          <span className="material-symbols-outlined">info</span>
                         </button>
                         <button
                           className={task.note ? "edit-note-btn ft-btn-ghost-sm" : "add-note-btn ft-btn-ghost-sm"}
@@ -1081,6 +1121,7 @@ function ChecklistApp({ userProfile, currentUser }) {
           onTasks={handleMobileTasks}
           onHsk={handleMobileHsk}
           onExplore={handleMobileExplore}
+          onFlights={handleMobileFlights}
         />
       )}
 
@@ -2079,6 +2120,7 @@ function ChecklistApp({ userProfile, currentUser }) {
         </div>
       )}
       <div className="frotask-fab-stack">
+        <FloatingFlightsButton />
         <FloatingMapButton />
         <FloatingHskWidget currentUser={currentUser} userProfile={userProfile} />
       </div>

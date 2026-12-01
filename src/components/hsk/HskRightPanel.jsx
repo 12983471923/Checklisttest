@@ -14,7 +14,7 @@ export default function HskRightPanel({ user, role, canManageRooms = false, coll
       >
         <span>HSK Panel</span>
         {badgeTotal > 0 && <span className="hsk-badge">{badgeTotal}</span>}
-        <span className="hsk-toggle-icon">{collapsed ? '◀' : '▶'}</span>
+        <span className="hsk-toggle-icon material-symbols-outlined">{collapsed ? 'chevron_left' : 'chevron_right'}</span>
       </button>
 
       {!collapsed && (

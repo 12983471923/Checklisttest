@@ -46,8 +46,8 @@ function WidgetListEditor({ title, items, onChange, lockedIds = [] }) {
                 {locked && <em className="admin-dashboard-locked"> (required)</em>}
               </span>
               <div className="admin-dashboard-widget-actions">
-                <button type="button" disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
-                <button type="button" disabled={index === sorted.length - 1} onClick={() => move(index, 1)}>↓</button>
+                <button type="button" disabled={index === 0} onClick={() => move(index, -1)}><span className="material-symbols-outlined">keyboard_arrow_up</span></button>
+                <button type="button" disabled={index === sorted.length - 1} onClick={() => move(index, 1)}><span className="material-symbols-outlined">keyboard_arrow_down</span></button>
                 <label className="admin-dashboard-toggle">
                   <input
                     type="checkbox"

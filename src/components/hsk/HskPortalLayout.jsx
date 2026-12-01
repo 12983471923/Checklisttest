@@ -1,16 +1,33 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import HotelInfoPanel from './HotelInfoPanel';
 import HskMessagesPanel from './HskMessagesPanel';
+import HskRequestsPanel from './HskRequestsPanel';
+import HskRoomsPanel from './HskRoomsPanel';
 import HskPanelContent from './HskPanelContent';
 import HskMobilePortal from './mobile/HskMobilePortal';
 import TeamHandoverPanel from '../TeamHandoverPanel';
+import ThemeToggle from '../ThemeToggle';
 import { useDashboardConfig } from '../../hooks/useDashboardConfig';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import {
+  subscribeRooms,
+  subscribeMessages,
+  subscribeRequests,
+  countUnreadMessages,
+  countPendingRequests,
+} from '../../firebase/hsk';
 import '../team-handover.css';
 
-const DEFAULT_SIDE_TABS = ['requests', 'rooms', 'alerts'];
-
-export default function HskPortalLayout({ user, role, canManageRooms = false, isAdmin = false }) {
+export default function HskPortalLayout({
+  user,
+  role,
+  canManageRooms = false,
+  isAdmin = false,
+  onLogout,
+  onSwitchToReception,
+  isAdminView = false,
+  displayName,
+}) {
   const isMobile = useIsMobile();
   const { hotelInfo, isHskWidgetVisible } = useDashboardConfig();
 
@@ -18,6 +35,44 @@ export default function HskPortalLayout({ user, role, canManageRooms = false, is
   const showHandovers = isHskWidgetVisible('team-handovers');
   const showChat = isHskWidgetVisible('chat');
   const showTools = isHskWidgetVisible('tools');
+
+  // Portal-level subscriptions for badge counts
+  const [messages, setMessages] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [rooms, setRooms] = useState([]);
+  const userId = user?.uid;
+
+  useEffect(() => subscribeMessages(setMessages), []);
+  useEffect(() => subscribeRequests(setRequests), []);
+  useEffect(() => subscribeRooms(setRooms), []);
+
+  const badges = useMemo(() => ({
+    chat: countUnreadMessages(messages, userId, role),
+    requests: countPendingRequests(requests, role),
+  }), [messages, requests, userId, role]);
+
+  // Build nav items based on visibility settings
+  const navItems = useMemo(() => {
+    const items = [];
+    if (showChat) items.push({ id: 'chat', label: 'Chat', icon: 'chat_bubble' });
+    if (showTools) {
+      items.push({ id: 'requests', label: 'Requests', icon: 'checklist' });
+      items.push({ id: 'rooms', label: 'Rooms', icon: 'meeting_room' });
+      items.push({ id: 'alerts', label: 'Alerts', icon: 'notifications' });
+    }
+    if (showHandovers) items.push({ id: 'handovers', label: 'Handovers', icon: 'assignment' });
+    if (showHotelInfo) items.push({ id: 'info', label: 'Hotel Info', icon: 'hotel' });
+    return items;
+  }, [showChat, showTools, showHandovers, showHotelInfo]);
+
+  const [activeSection, setActiveSection] = useState(() => navItems[0]?.id || 'chat');
+
+  // Keep activeSection valid if visibility settings change
+  useEffect(() => {
+    if (navItems.length && !navItems.some(i => i.id === activeSection)) {
+      setActiveSection(navItems[0].id);
+    }
+  }, [navItems, activeSection]);
 
   if (isMobile) {
     return (
@@ -31,61 +86,122 @@ export default function HskPortalLayout({ user, role, canManageRooms = false, is
   }
 
   return (
-    <>
-      <div className={`hsk-layout-portal ${!showHotelInfo && !showHandovers ? 'hsk-layout-portal--chat-only' : ''}`}>
-        {(showHotelInfo || showHandovers) && (
-          <aside className="hsk-portal-sidebar">
-            {showHotelInfo && (
-              <HotelInfoPanel hidePricing compact hotelInfo={hotelInfo} />
-            )}
-            {showHandovers && (
-              <div className="team-handover-sidebar-card">
-                <TeamHandoverPanel
-                  user={user}
-                  role={role}
-                  isAdmin={isAdmin}
-                  compact
-                />
-              </div>
-            )}
-          </aside>
+    <div className="hsk-nav-portal-shell">
+      <aside className="hsk-nav-sidebar">
+        <div className="hsk-nav-brand">
+          <div className="hsk-nav-brand-row">
+            <div className="hsk-nav-logo">
+              <span className="material-symbols-outlined">cleaning_services</span>
+            </div>
+            <h1 className="hsk-nav-title">HSK</h1>
+          </div>
+          <p className="hsk-nav-subtitle">Housekeeping Portal</p>
+          {displayName && <p className="hsk-nav-user">{displayName}</p>}
+        </div>
+
+        <nav className="hsk-nav-list" aria-label="HSK navigation">
+          {navItems.map(item => (
+            <button
+              key={item.id}
+              type="button"
+              className={`hsk-nav-link${activeSection === item.id ? ' is-active' : ''}`}
+              onClick={() => setActiveSection(item.id)}
+            >
+              <span className="material-symbols-outlined">{item.icon}</span>
+              <span className="hsk-nav-link-label">{item.label}</span>
+              {badges[item.id] > 0 && (
+                <span className="hsk-nav-link-badge">
+                  {badges[item.id] > 99 ? '99+' : badges[item.id]}
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <div className="hsk-nav-footer">
+          <div className="hsk-nav-footer-theme">
+            <ThemeToggle />
+          </div>
+          {isAdminView && onSwitchToReception && (
+            <button type="button" className="hsk-nav-switch-btn" onClick={onSwitchToReception}>
+              <span className="material-symbols-outlined">arrow_back</span>
+              <span>Reception</span>
+            </button>
+          )}
+          {onLogout && (
+            <button type="button" className="hsk-nav-logout-btn" onClick={onLogout}>
+              <span className="material-symbols-outlined">logout</span>
+              <span>Log Out</span>
+            </button>
+          )}
+        </div>
+      </aside>
+
+      <main className="hsk-nav-portal-main">
+        {activeSection === 'chat' && showChat && (
+          <div className="hsk-nav-panel">
+            <header className="hsk-nav-panel-header">
+              <h2>HSK Chat</h2>
+              <p>Real-time messaging with Reception</p>
+            </header>
+            <div className="hsk-nav-panel-body--fill hsk-messages--primary">
+              <HskMessagesPanel user={user} role={role} primary />
+            </div>
+          </div>
         )}
 
-        {showChat && (
-          <section className="hsk-portal-center" aria-label="HSK Chat">
-            <div className="hsk-chat-primary">
-              <header className="hsk-chat-primary-header">
-                <div>
-                  <h2>HSK Chat</h2>
-                  <p>Real-time messaging with Reception</p>
-                </div>
-              </header>
-              <HskMessagesPanel
-                user={user}
-                role={role}
-                primary
-              />
-            </div>
-          </section>
+        {activeSection === 'requests' && showTools && (
+          <div className="hsk-nav-panel">
+            <HskRequestsPanel
+              user={user}
+              role={role}
+              rooms={rooms}
+              canCreate={canManageRooms}
+              isAdmin={isAdmin}
+            />
+          </div>
         )}
 
-        {showTools && (
-          <aside className="hsk-portal-tools">
-            <div className="hsk-tools-card">
-              <header className="hsk-tools-header">
-                <h3>Tasks &amp; Rooms</h3>
-              </header>
-              <HskPanelContent
-                user={user}
-                role={role}
-                canManageRooms={canManageRooms}
-                isAdmin={isAdmin}
-                visibleTabs={DEFAULT_SIDE_TABS}
-              />
-            </div>
-          </aside>
+        {activeSection === 'rooms' && showTools && (
+          <div className="hsk-nav-panel">
+            <HskRoomsPanel user={user} role={role} canManage={canManageRooms} />
+          </div>
         )}
-      </div>
-    </>
+
+        {activeSection === 'alerts' && showTools && (
+          <div className="hsk-nav-panel">
+            <HskPanelContent
+              user={user}
+              role={role}
+              canManageRooms={canManageRooms}
+              isAdmin={isAdmin}
+              visibleTabs={['alerts']}
+            />
+          </div>
+        )}
+
+        {activeSection === 'handovers' && showHandovers && (
+          <div className="hsk-nav-panel">
+            <header className="hsk-nav-panel-header">
+              <h2>Team Handovers</h2>
+            </header>
+            <div className="hsk-nav-panel-body">
+              <TeamHandoverPanel user={user} role={role} isAdmin={isAdmin} embedded />
+            </div>
+          </div>
+        )}
+
+        {activeSection === 'info' && showHotelInfo && (
+          <div className="hsk-nav-panel">
+            <header className="hsk-nav-panel-header">
+              <h2>Hotel Information</h2>
+            </header>
+            <div className="hsk-nav-panel-body">
+              <HotelInfoPanel hotelInfo={hotelInfo} />
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
   );
 }
