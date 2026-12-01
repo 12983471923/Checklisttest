@@ -57,9 +57,9 @@
   backdrop-filter: blur(4px);
   z-index: 1100;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 3vh 2vw;
   overflow: auto;
 }
 
@@ -68,10 +68,10 @@
   background: var(--ft-background, #f5f6fa);
   border-radius: var(--ft-card-radius, 12px);
   box-shadow: var(--ft-shell-shadow, 0 8px 40px rgba(0,0,0,0.2));
-  width: 100%;
-  max-width: 1200px;
+  width: 96vw;
   min-height: 580px;
-  max-height: calc(100vh - 32px);
+  height: 94vh;
+  max-height: 94vh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -129,7 +129,7 @@
   outline: none;
   font-size: 14px;
   color: var(--ft-on-surface, #111);
-  width: 160px;
+  width: 200px;
 }
 
 .explore-search-input::placeholder {
@@ -191,10 +191,49 @@
 /* --- 3-panel body ------------------------------------------------- */
 .explore-3panel {
   display: grid;
-  grid-template-columns: 200px 1fr 320px;
+  grid-template-columns: 220px 1fr 300px;
   flex: 1;
   min-height: 0;
   overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .explore-3panel {
+    grid-template-columns: 180px 1fr 260px;
+  }
+}
+
+@media (max-width: 700px) {
+  .explore-3panel {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+  }
+
+  .explore-cat-nav {
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 4px 8px;
+    gap: 4px;
+    border-right: none;
+    border-bottom: 1px solid var(--ft-outline-variant, #e0e0e0);
+  }
+
+  .explore-cat-btn {
+    flex-shrink: 0;
+    border-radius: 20px;
+    padding: 6px 12px;
+    white-space: nowrap;
+  }
+
+  .explore-cat-btn.is-active {
+    border-right: none;
+    border-bottom: 2px solid var(--ft-primary, #1a73e8);
+  }
+
+  .explore-map-pane {
+    min-height: 220px;
+  }
 }
 
 /* --- Panel 1: Category nav ---------------------------------------- */
@@ -477,6 +516,48 @@
   overflow-y: auto;
 }
 
+/* --- Region filter chips ------------------------------------------ */
+.explore-region-filter {
+  display: flex;
+  gap: 5px;
+  padding: 8px 14px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--ft-outline-variant, #e8e8e8);
+  background: var(--ft-surface, #fff);
+  flex-shrink: 0;
+}
+
+.explore-region-chip {
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  border: 1px solid var(--ft-outline-variant, #ddd);
+  background: none;
+  color: var(--ft-secondary, #555);
+  cursor: pointer;
+  transition: all 0.12s ease;
+  line-height: 1.6;
+}
+
+.explore-region-chip:hover {
+  background: var(--ft-surface-container, #f0f0f0);
+  color: var(--ft-on-surface, #111);
+}
+
+.explore-region-chip.is-active {
+  background: var(--ft-primary, #1a73e8);
+  color: #fff;
+  border-color: var(--ft-primary, #1a73e8);
+}
+
+[data-theme="dark"] .explore-region-chip.is-active {
+  background: var(--ft-primary, #4a9eff);
+  border-color: var(--ft-primary, #4a9eff);
+}
+
+/* --- Direct distance pill ----------------------------------------- */
 .explore-straight-line {
   display: flex;
   align-items: center;

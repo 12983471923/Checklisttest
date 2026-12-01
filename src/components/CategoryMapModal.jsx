@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useExploreContent } from '../hooks/useExploreContent';
 import { formatLastUpdated } from '../firebase/exploreContent';
@@ -11,6 +11,16 @@ import './explore-ui.css';
 
 const HOTEL_COORDS = [55.6816, 12.5290];
 const HOTEL_ADDRESS = 'Scandic Falkoner, Falkoner Alle 9, 2000 Frederiksberg, Denmark';
+
+const REGIONS = [
+  { id: 'all', label: 'All regions' },
+  { id: 'greater-copenhagen', label: 'Copenhagen' },
+  { id: 'north-zealand', label: 'North Zealand' },
+  { id: 'south-zealand', label: 'South Zealand' },
+  { id: 'funen', label: 'Funen' },
+  { id: 'jutland', label: 'Jutland' },
+  { id: 'bornholm', label: 'Bornholm' },
+];
 
 const haversineKm = ([lat1, lng1], [lat2, lng2]) => {
   const R = 6371;
@@ -42,11 +52,16 @@ const hotelIcon = L.divIcon({
   popupAnchor: [0, -32],
 });
 
-const MapFlyTo = ({ coords }) => {
+const MapViewController = ({ selectedPlace }) => {
   const map = useMap();
   useEffect(() => {
-    if (coords) map.flyTo(coords, 15, { animate: true, duration: 0.8 });
-  }, [coords, map]);
+    if (selectedPlace && Array.isArray(selectedPlace.coords) && selectedPlace.coords.length === 2) {
+      map.flyToBounds(
+        [HOTEL_COORDS, selectedPlace.coords],
+        { padding: [60, 60], maxZoom: 14, duration: 1.0 }
+      );
+    }
+  }, [selectedPlace, map]);
   return null;
 };
 
@@ -61,9 +76,9 @@ const DistanceRow = ({ place }) => {
   const km = haversineKm(HOTEL_COORDS, place.coords);
   const label = km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
   return (
-    <span className="explore-straight-line" title="Straight-line distance from hotel">
+    <span className="explore-straight-line" title="Direct distance from hotel">
       <span className="material-symbols-outlined" aria-hidden="true">straighten</span>
-      {label} straight-line
+      Direct distance: {label}
       {!place.coordsVerified && <span className="explore-approx"> (approx.)</span>}
     </span>
   );
@@ -156,7 +171,7 @@ const CategoryMapModal = ({ isOpen, onClose }) => {
   const [selectedPlace, setSelectedPlace] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [showEditor, setShowEditor] = useState(false);
-  const [flyTarget, setFlyTarget] = useState(null);
+  const [selectedRegion, setSelectedRegion] = useState('all');
 
   useEffect(() => {
     if (categories.length && !categories.find((c) => c.id === selectedCategory)) {
@@ -167,6 +182,7 @@ const CategoryMapModal = ({ isOpen, onClose }) => {
 
   useEffect(() => {
     setSelectedPlace(null);
+    setSelectedRegion('all');
   }, [selectedCategory]);
 
   useEffect(() => {
@@ -184,10 +200,19 @@ const CategoryMapModal = ({ isOpen, onClose }) => {
   const activeCategory = categories.find((c) => c.id === selectedCategory) || categories[0];
 
   const visiblePlaces = useMemo(() => {
-    const places = getPlacesByCategory(selectedCategory);
-    if (!searchTerm.trim()) return places;
-    return places.filter((p) => includesSearchTerm(p, searchTerm.trim()));
-  }, [getPlacesByCategory, selectedCategory, searchTerm]);
+    let places = getPlacesByCategory(selectedCategory);
+    if (searchTerm.trim()) places = places.filter((p) => includesSearchTerm(p, searchTerm.trim()));
+    if (selectedRegion !== 'all') {
+      places = places.filter((p) => (p.region || 'greater-copenhagen') === selectedRegion);
+    }
+    return places;
+  }, [getPlacesByCategory, selectedCategory, searchTerm, selectedRegion]);
+
+  const availableRegions = useMemo(() => {
+    const catPlaces = getPlacesByCategory(selectedCategory);
+    const regionSet = new Set(catPlaces.map((p) => p.region || 'greater-copenhagen'));
+    return REGIONS.filter((r) => r.id === 'all' || regionSet.has(r.id));
+  }, [getPlacesByCategory, selectedCategory]);
 
   const mappablePlaces = useMemo(
     () => visiblePlaces.filter((p) => Array.isArray(p.coords) && p.coords.length === 2 && p.coords[0] && p.coords[1]),
@@ -196,9 +221,6 @@ const CategoryMapModal = ({ isOpen, onClose }) => {
 
   const handleSelectPlace = useCallback((place) => {
     setSelectedPlace(place);
-    if (Array.isArray(place.coords) && place.coords.length === 2) {
-      setFlyTarget([...place.coords]);
-    }
   }, []);
 
   const totalPlaces = useMemo(
@@ -214,7 +236,7 @@ const CategoryMapModal = ({ isOpen, onClose }) => {
         <div className="explore-staff-editor explore-premium" onClick={(e) => e.stopPropagation()}>
           <header className="explore-staff-editor-header">
             <div>
-              <h2>Manage Explore Copenhagen</h2>
+              <h2>Manage Explore Denmark</h2>
               <p>Edit recommendations, events, and categories.</p>
             </div>
             <div className="explore-staff-editor-actions">
@@ -241,7 +263,7 @@ const CategoryMapModal = ({ isOpen, onClose }) => {
         {/* Header */}
         <header className="explore-modal-header">
           <div className="explore-modal-header-left">
-            <h2>Explore Copenhagen</h2>
+            <h2>Explore Denmark</h2>
             <span className="explore-modal-meta">{categories.length} categories · {totalPlaces} places</span>
           </div>
           <div className="explore-modal-header-right">
@@ -309,7 +331,7 @@ const CategoryMapModal = ({ isOpen, onClose }) => {
                   attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                   url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
-                <MapFlyTo coords={flyTarget} />
+                <MapViewController selectedPlace={selectedPlace} />
                 {/* Hotel marker */}
                 <Marker position={HOTEL_COORDS} icon={hotelIcon}>
                   <Popup>
@@ -317,6 +339,13 @@ const CategoryMapModal = ({ isOpen, onClose }) => {
                     Falkoner Alle 9, Frederiksberg
                   </Popup>
                 </Marker>
+                {/* Direct distance line */}
+                {selectedPlace && Array.isArray(selectedPlace.coords) && selectedPlace.coords.length === 2 && (
+                  <Polyline
+                    positions={[HOTEL_COORDS, selectedPlace.coords]}
+                    pathOptions={{ color: '#1a73e8', weight: 2.5, dashArray: '7 9', dashOffset: '0', opacity: 0.75 }}
+                  />
+                )}
                 {/* Place markers */}
                 {mappablePlaces.map((place) => (
                   <Marker
@@ -354,6 +383,20 @@ const CategoryMapModal = ({ isOpen, onClose }) => {
                 {activeCategory?.description && (
                   <p className="explore-list-desc">{activeCategory.description}</p>
                 )}
+                {availableRegions.length > 1 && (
+                  <div className="explore-region-filter" role="group" aria-label="Filter by region">
+                    {availableRegions.map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        className={`explore-region-chip${selectedRegion === r.id ? ' is-active' : ''}`}
+                        onClick={() => setSelectedRegion(r.id)}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {loading ? (
                   <div className="explore-loading">
                     <div className="explore-loading-spinner" />
@@ -369,7 +412,7 @@ const CategoryMapModal = ({ isOpen, onClose }) => {
                   ))
                 ) : (
                   <div className="explore-empty-state">
-                    <p>No results for "{searchTerm}"</p>
+                    <p>{searchTerm ? `No results for "${searchTerm}"` : 'No places in this region.'}</p>
                   </div>
                 )}
               </div>

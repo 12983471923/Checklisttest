@@ -599,8 +599,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 24px;
+  gap: 12px;
+  padding: 14px 20px;
 }
 
 .frotask-app .task-card:hover {
@@ -612,7 +612,7 @@
 .frotask-task-main {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 14px;
   flex: 1;
   min-width: 0;
 }
@@ -622,9 +622,9 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   background: var(--ft-surface-container-low);
   color: var(--ft-primary);
 }
@@ -635,7 +635,7 @@
 }
 
 .frotask-task-icon .material-symbols-outlined {
-  font-size: 28px;
+  font-size: 20px;
 }
 
 .frotask-task-content {
@@ -647,8 +647,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 4px;
+  gap: 8px;
+  margin-bottom: 2px;
 }
 
 .frotask-task-badge {
@@ -673,9 +673,9 @@
 
 .frotask-app .task-title {
   margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.35;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
   color: var(--ft-on-surface);
 }
 
@@ -686,7 +686,7 @@
 
 .frotask-app .task-note-preview {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--ft-secondary);
 }
 
@@ -702,7 +702,7 @@
 .frotask-app .task-card-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
@@ -711,14 +711,14 @@
 .frotask-app .edit-note-btn {
   min-width: auto;
   height: auto;
-  padding: 10px 24px;
+  padding: 7px 14px;
   border: none;
   border-radius: 999px;
   background: var(--ft-primary);
   color: var(--ft-on-primary);
-  font-size: 14px;
-  font-weight: 700;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: none;
 }
 
 .frotask-app .working-btn:hover:not(:disabled),
@@ -744,12 +744,12 @@
 }
 
 .frotask-app .info-btn {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--ft-surface-container-low);
   color: var(--ft-secondary);
-  font-size: 20px;
+  font-size: 18px;
 }
 
 .frotask-app .info-btn:hover {
@@ -783,7 +783,17 @@
 }
 
 .frotask-app .task-list {
-  gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-auto-rows: minmax(76px, auto);
+  gap: 12px;
+}
+
+@media (max-width: 1200px) {
+  .frotask-app .task-list {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
 }
 
 .frotask-app .downtime-checklist {

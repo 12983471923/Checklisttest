@@ -1235,30 +1235,44 @@ function ChecklistApp({ userProfile, currentUser }) {
           onClick={() => setShowDowntimeInfo(false)}
         >
           <div
-            className="info-modal-box"
+            className="downtime-modal-box"
             onClick={e => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="downtime-modal-title"
           >
-            <button className="info-modal-close" onClick={() => setShowDowntimeInfo(false)} title="Close">&times;</button>
-            <h3>📊 Downtime Reports Instructions</h3>
-            <div className="downtime-info-content">
-              <div className="downtime-info-section">
-                <div className="downtime-info-header">
-                  <span className="downtime-info-icon">🖨️</span>
-                  <h4>Print New Report</h4>
+            <div className="downtime-modal-header">
+              <div className="downtime-modal-title-row">
+                <span className="downtime-modal-title-icon material-symbols-outlined" aria-hidden="true">print</span>
+                <h3 className="downtime-modal-title" id="downtime-modal-title">Downtime Reports</h3>
+              </div>
+              <button className="downtime-modal-close" onClick={() => setShowDowntimeInfo(false)} aria-label="Close instructions">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <div className="downtime-modal-body">
+
+              <div className="downtime-modal-step">
+                <div className="downtime-step-header">
+                  <span className="downtime-step-number" aria-hidden="true">1</span>
+                  <span className="downtime-step-icon material-symbols-outlined" aria-hidden="true">print</span>
+                  <h4 className="downtime-step-title">Print New Report</h4>
                 </div>
-                <ol className="downtime-info-steps">
+                <ol className="downtime-step-list">
                   <li>Open <strong>Cloud Opera</strong> system</li>
                   <li>Navigate to <strong>Reports</strong> → <strong>Shift reports</strong></li>
                   <li>Print the <strong>downtime</strong> from there</li>
                 </ol>
               </div>
 
-              <div className="downtime-info-section">
-                <div className="downtime-info-header">
-                  <span className="downtime-info-icon">📁</span>
-                  <h4>File the Report</h4>
+              <div className="downtime-modal-step">
+                <div className="downtime-step-header">
+                  <span className="downtime-step-number" aria-hidden="true">2</span>
+                  <span className="downtime-step-icon material-symbols-outlined" aria-hidden="true">folder_open</span>
+                  <h4 className="downtime-step-title">File the Report</h4>
                 </div>
-                <ol className="downtime-info-steps">
+                <ol className="downtime-step-list">
                   <li>Locate the <strong>downtime report cabinet</strong></li>
                   <li>Remove the <strong>old downtime report</strong></li>
                   <li>Replace with the <strong>newly printed report</strong></li>
@@ -1266,18 +1280,19 @@ function ChecklistApp({ userProfile, currentUser }) {
                 </ol>
               </div>
 
-              <div className="downtime-info-section downtime-info-important">
-                <div className="downtime-info-header">
-                  <span className="downtime-info-icon">⚠️</span>
+              <div className="downtime-modal-notes">
+                <div className="downtime-notes-header">
+                  <span className="material-symbols-outlined" aria-hidden="true">warning</span>
                   <h4>Important Notes</h4>
                 </div>
-                <ul className="downtime-info-points">
+                <ul className="downtime-notes-list">
                   <li><strong>Critical for emergencies:</strong> These reports provide essential system status information</li>
                   <li><strong>Required frequency:</strong> Must be printed every 3 hours during shift</li>
                   <li><strong>Tracking:</strong> Use the checkboxes above to track each 3-hour period</li>
                   <li><strong>Compliance:</strong> Essential for audit and regulatory requirements</li>
                 </ul>
               </div>
+
             </div>
           </div>
         </div>
