@@ -1636,8 +1636,9 @@
 }
 
 .hsk-nav-link.is-active {
-  border-right: 2px solid var(--ft-primary);
-  background: var(--ft-surface-container-low);
+  border-left: 3px solid var(--ft-primary);
+  padding-left: 13px;
+  background: var(--ft-surface-container);
   color: var(--ft-primary);
   font-weight: 700;
 }
@@ -1732,22 +1733,35 @@
 
 .hsk-nav-panel-header {
   flex-shrink: 0;
-  padding: 20px 28px 16px;
+  padding: 18px 28px 16px;
   border-bottom: 1px solid var(--ft-outline-variant);
   background: var(--ft-surface-container-lowest);
 }
 
+.hsk-nav-panel-header-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.hsk-nav-panel-header-title > .material-symbols-outlined {
+  font-size: 22px;
+  color: var(--ft-primary);
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  flex-shrink: 0;
+}
+
 .hsk-nav-panel-header h2 {
   margin: 0;
-  font-size: 1.45rem;
+  font-size: 1.3rem;
   font-weight: 700;
   color: var(--ft-on-surface);
   letter-spacing: -0.02em;
 }
 
 .hsk-nav-panel-header p {
-  margin: 4px 0 0;
-  font-size: 0.875rem;
+  margin: 2px 0 0;
+  font-size: 0.8rem;
   color: var(--ft-secondary);
 }
 

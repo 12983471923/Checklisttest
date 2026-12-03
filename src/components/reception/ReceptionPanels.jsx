@@ -1,5 +1,6 @@
 import React from 'react';
 import TeamHandoverPanel from '../TeamHandoverPanel';
+import ShiftReportPanel from '../ShiftReportPanel';
 import WeatherWidget from '../WeatherWidget';
 import { getVisibleBreakfastItems, formatBreakfastPrice } from '../../firebase/database';
 
@@ -449,6 +450,9 @@ export default function ReceptionPanels({
   savedHandovers,
   handoverDate,
   currentUser,
+  userProfile,
+  shift,
+  initials,
   isAdmin,
   isReceptionWidgetVisible,
   onBreakfastEdit,
@@ -513,6 +517,16 @@ export default function ReceptionPanels({
           isAdmin={isAdmin}
           showDaily={isReceptionWidgetVisible('handover-daily')}
           showTeam={isReceptionWidgetVisible('team-handovers')}
+        />
+      );
+    case 'shift-report':
+      return (
+        <ShiftReportPanel
+          shift={shift}
+          currentUser={currentUser}
+          userProfile={userProfile}
+          isAdmin={isAdmin}
+          initials={initials}
         />
       );
     default:

@@ -361,6 +361,7 @@ function ChecklistApp({ userProfile, currentUser }) {
       { id: 'times', icon: 'schedule', label: 'Times', widget: 'hotel-times' },
       { id: 'wake-up', icon: 'alarm_on', label: 'Wake-Up', widget: 'wakeup' },
       { id: 'handover', icon: 'history_edu', label: 'Handover Log', widgets: ['handover-daily', 'team-handovers'] },
+      { id: 'shift-report', icon: 'assignment', label: 'Shift Report', always: true },
     ];
     return items.filter((item) => {
       if (item.always) return true;
@@ -1098,6 +1099,9 @@ function ChecklistApp({ userProfile, currentUser }) {
             savedHandovers={savedHandovers}
             handoverDate={handoverDate}
             currentUser={currentUser}
+            userProfile={userProfile}
+            shift={shift}
+            initials={initials}
             isAdmin={isAdmin}
             isReceptionWidgetVisible={isReceptionWidgetVisible}
             onBreakfastEdit={() => setShowBreakfastModal(true)}
@@ -1309,9 +1313,17 @@ function ChecklistApp({ userProfile, currentUser }) {
             onClick={e => e.stopPropagation()}
           >
             <div className="handover-modal-header">
-              <h2>📝 Daily Handover Management</h2>
+              <div className="handover-modal-title">
+                <div className="handover-modal-title-icon">
+                  <span className="material-symbols-outlined">assignment</span>
+                </div>
+                <div>
+                  <h2>Daily Handover</h2>
+                  <p>Shift notes and operations log</p>
+                </div>
+              </div>
               <button className="handover-modal-close" onClick={() => setShowHandoverModal(false)} title="Close">
-                &times;
+                <span className="material-symbols-outlined">close</span>
               </button>
             </div>
 
@@ -1401,7 +1413,7 @@ function ChecklistApp({ userProfile, currentUser }) {
                             }}
                             title={`Delete notes for ${new Date(date).toLocaleDateString('en-GB')}`}
                           >
-                            🗑️
+                            <span className="material-symbols-outlined">delete</span>
                           </button>
                         </div>
                       ))}
@@ -1432,13 +1444,15 @@ function ChecklistApp({ userProfile, currentUser }) {
                         className="handover-bulk-delete-btn"
                         onClick={deleteAllHandoverNotes}
                       >
-                        🗑️ Delete All Notes
+                        <span className="material-symbols-outlined">delete_forever</span>
+                        Delete All Notes
                       </button>
                       <button
                         className="handover-bulk-delete-old-btn"
                         onClick={deleteOldHandoverNotes}
                       >
-                        🧹 Delete Old Notes (7+ days)
+                        <span className="material-symbols-outlined">auto_delete</span>
+                        Remove Old Notes (7+ days)
                       </button>
                     </div>
                   )}
@@ -1449,69 +1463,67 @@ function ChecklistApp({ userProfile, currentUser }) {
               <div className="handover-editor">
                 <div className="handover-editor-header">
                   <h3>
-                    {savedHandovers[handoverDate] ? '📝 Edit Notes' : '➕ Add New Notes'}
+                    <span className="material-symbols-outlined">
+                      {savedHandovers[handoverDate] ? 'edit_note' : 'add_notes'}
+                    </span>
+                    {savedHandovers[handoverDate] ? 'Edit Notes' : 'Add Notes'}
                   </h3>
                   <div className="handover-editor-info">
-                    {savedHandovers[handoverDate] && (
+                    {handoverNotes && (
                       <span className="handover-word-count">
-                        {handoverNotes.split(' ').filter(word => word.length > 0).length} words
+                        {handoverNotes.split(/\s+/).filter(Boolean).length} words
                       </span>
                     )}
                   </div>
+                </div>
+
+                <div className="handover-section-chips">
+                  {[
+                    { label: 'Hotel Ops', icon: 'apartment', text: '\n## Hotel Operations\n' },
+                    { label: 'Guest Requests', icon: 'person', text: '\n## Guest Requests\n' },
+                    { label: 'Room Status', icon: 'meeting_room', text: '\n## Room Status\n' },
+                    { label: 'Maintenance', icon: 'build', text: '\n## Maintenance & Repairs\n' },
+                    { label: 'Staff', icon: 'group', text: '\n## Staff & Schedule\n' },
+                    { label: 'Supplies', icon: 'inventory_2', text: '\n## Supplies & Inventory\n' },
+                    { label: 'Other', icon: 'info', text: '\n## Other Notes\n' },
+                  ].map(chip => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      className="handover-section-chip"
+                      onClick={() => setHandoverNotes(prev => prev + chip.text)}
+                    >
+                      <span className="material-symbols-outlined">{chip.icon}</span>
+                      {chip.label}
+                    </button>
+                  ))}
                 </div>
 
                 <textarea
                   className="handover-main-textarea"
                   value={handoverNotes}
                   onChange={e => setHandoverNotes(e.target.value)}
-                  placeholder={`What happened on ${new Date(handoverDate).toLocaleDateString('en-GB')}?
-
-🏨 Hotel Operations:
-• Guest requests and special needs
-• Room status updates
-• Equipment issues
-
-🔧 Maintenance & Repairs:
-• Broken or malfunctioning equipment
-• Scheduled maintenance
-• Repair requests
-
-👥 Staff & Schedule:
-• Staff schedule changes
-• Important announcements
-• Training or meetings
-
-📦 Supplies & Inventory:
-• Low stock items
-• Supply deliveries
-• Restocking needs
-
-⚠️ Incidents & Issues:
-• Guest complaints
-• Safety incidents
-• System problems
-
-📋 Next Shift Notes:
-• Urgent tasks for next shift
-• Follow-up required
-• Special instructions`}
+                  placeholder={`Notes for ${new Date(handoverDate).toLocaleDateString('en-GB', { weekday: 'long', month: 'short', day: 'numeric' })}…\n\nUse the section chips above to structure your notes, or write freely.`}
                   rows={20}
                   autoFocus
                 />
 
                 <div className="handover-editor-actions">
                   <button className="handover-save-btn" onClick={saveHandoverNotes}>
-                    💾 Save Notes
+                    <span className="material-symbols-outlined">save</span>
+                    Save Notes
                   </button>
                   <button className="handover-cancel-btn" onClick={() => setShowHandoverModal(false)}>
-                    ❌ Cancel
+                    <span className="material-symbols-outlined">close</span>
+                    Cancel
                   </button>
                   {savedHandovers[handoverDate] && (
-                    <button 
+                    <button
                       className="handover-delete-btn"
                       onClick={() => deleteHandoverNotes(handoverDate)}
                     >
-                      🗑️ Delete Notes
+                      <span className="material-symbols-outlined">delete</span>
+                      Delete Notes
                     </button>
                   )}
                 </div>

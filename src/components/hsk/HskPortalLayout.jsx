@@ -141,11 +141,16 @@ export default function HskPortalLayout({
         {activeSection === 'chat' && showChat && (
           <div className="hsk-nav-panel">
             <header className="hsk-nav-panel-header">
-              <h2>HSK Chat</h2>
-              <p>Real-time messaging with Reception</p>
+              <div className="hsk-nav-panel-header-title">
+                <span className="material-symbols-outlined">chat_bubble</span>
+                <div>
+                  <h2>Messages</h2>
+                  <p>Real-time messaging with Reception and team</p>
+                </div>
+              </div>
             </header>
             <div className="hsk-nav-panel-body--fill hsk-messages--primary">
-              <HskMessagesPanel user={user} role={role} primary />
+              <HskMessagesPanel user={user} role={role} primary canManage={isAdmin} />
             </div>
           </div>
         )}
@@ -183,7 +188,13 @@ export default function HskPortalLayout({
         {activeSection === 'handovers' && showHandovers && (
           <div className="hsk-nav-panel">
             <header className="hsk-nav-panel-header">
-              <h2>Team Handovers</h2>
+              <div className="hsk-nav-panel-header-title">
+                <span className="material-symbols-outlined">assignment</span>
+                <div>
+                  <h2>Team Handovers</h2>
+                  <p>Shift notes shared between HSK and Reception</p>
+                </div>
+              </div>
             </header>
             <div className="hsk-nav-panel-body">
               <TeamHandoverPanel user={user} role={role} isAdmin={isAdmin} embedded />
@@ -194,7 +205,13 @@ export default function HskPortalLayout({
         {activeSection === 'info' && showHotelInfo && (
           <div className="hsk-nav-panel">
             <header className="hsk-nav-panel-header">
-              <h2>Hotel Information</h2>
+              <div className="hsk-nav-panel-header-title">
+                <span className="material-symbols-outlined">hotel</span>
+                <div>
+                  <h2>Hotel Information</h2>
+                  <p>Property details, facilities and contacts</p>
+                </div>
+              </div>
             </header>
             <div className="hsk-nav-panel-body">
               <HotelInfoPanel hotelInfo={hotelInfo} />

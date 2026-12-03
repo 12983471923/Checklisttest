@@ -1575,6 +1575,34 @@
   color: var(--ft-primary);
 }
 
+.ft-wakeup-side-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.ft-wakeup-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 200px;
+  text-align: center;
+  color: var(--ft-secondary);
+}
+
+.ft-wakeup-empty-card .material-symbols-outlined {
+  font-size: 48px;
+  color: var(--ft-outline);
+}
+
+.ft-wakeup-empty-card p {
+  margin: 0;
+  font-size: 15px;
+}
+
 .ft-handover-layout {
   display: grid;
   grid-template-columns: 1fr;
