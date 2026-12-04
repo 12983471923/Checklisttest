@@ -781,16 +781,16 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   background: var(--ft-primary);
   color: var(--ft-on-primary);
   flex-shrink: 0;
 }
 
 .handover-modal-title-icon .material-symbols-outlined {
-  font-size: 20px;
+  font-size: 22px;
   font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
 
@@ -878,14 +878,27 @@ body {
 }
 
 .handover-date-display {
-  background: var(--ft-primary);
-  color: var(--ft-on-primary);
-  padding: 12px;
-  border-radius: 8px;
-  text-align: center;
-  font-weight: 600;
+  background: var(--ft-surface-container-low);
+  border: 1px solid var(--ft-outline-variant);
+  padding: 12px 14px;
+  border-radius: 10px;
+  margin-bottom: 0;
+}
+
+.handover-date-display-day {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ft-primary);
+  margin-bottom: 2px;
+}
+
+.handover-date-display-full {
   font-size: 0.9rem;
-  margin-bottom: 24px;
+  font-weight: 600;
+  color: var(--ft-on-surface);
+  line-height: 1.3;
 }
 
 .handover-quick-nav h4,
@@ -923,6 +936,17 @@ body {
   background: var(--ft-surface-container);
   border-color: var(--ft-primary);
   color: var(--ft-primary);
+}
+
+.handover-nav-btn.is-active {
+  background: var(--ft-primary);
+  color: var(--ft-on-primary);
+  border-color: var(--ft-primary);
+  font-weight: 700;
+}
+
+.handover-nav-btn.is-active:hover {
+  opacity: 0.9;
 }
 
 .handover-history-list {
@@ -1001,11 +1025,11 @@ body {
 
 .handover-stats-detailed {
   display: flex;
-  gap: 8px;
-  padding: 12px;
+  gap: 12px;
+  padding: 14px;
   background: var(--ft-surface-container-low);
   border: 1px solid var(--ft-outline-variant);
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
 .handover-stat-item {
@@ -1015,10 +1039,11 @@ body {
 
 .handover-stat-number {
   display: block;
-  font-size: 1.3rem;
+  font-size: 1.9rem;
   font-weight: 700;
   color: var(--ft-primary);
-  margin-bottom: 2px;
+  line-height: 1;
+  margin-bottom: 4px;
 }
 
 .handover-stat-label {
@@ -1107,6 +1132,18 @@ body {
   border: 1px solid var(--ft-outline-variant);
 }
 
+.handover-editor-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.handover-editor-date-label {
+  font-size: 0.78rem;
+  color: var(--ft-secondary);
+  margin-left: 28px;
+}
+
 .handover-section-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1117,18 +1154,18 @@ body {
 .handover-section-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 10px;
+  gap: 5px;
+  padding: 6px 12px;
   border: 1px solid var(--ft-outline-variant);
   border-radius: 999px;
   background: var(--ft-surface-container-lowest);
   color: var(--ft-on-surface-variant);
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s;
   font-family: inherit;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 
 .handover-section-chip:hover {
@@ -1138,7 +1175,7 @@ body {
 }
 
 .handover-section-chip .material-symbols-outlined {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .handover-main-textarea {
@@ -1194,6 +1231,11 @@ body {
 
 .handover-save-btn:hover {
   opacity: 0.88;
+}
+
+.handover-save-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .handover-save-btn .material-symbols-outlined {
@@ -1252,8 +1294,11 @@ body {
 @media (max-width: 768px) {
   .handover-modal-container {
     width: 98%;
-    height: 94vh;
+    height: 96vh;
     max-height: none;
+  }
+  .handover-modal-header {
+    padding: 14px 16px;
   }
   .handover-modal-content {
     flex-direction: column;
@@ -1263,15 +1308,28 @@ body {
     flex-shrink: 0;
     border-right: none;
     border-bottom: 1px solid var(--ft-outline-variant);
-    max-height: 240px;
-    padding: 16px;
-    gap: 16px;
+    max-height: 260px;
+    padding: 14px 16px;
+    gap: 14px;
   }
   .handover-nav-buttons {
     flex-direction: row;
   }
   .handover-editor {
-    padding: 16px;
+    padding: 14px 16px;
+  }
+  .handover-section-chips {
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+  .handover-editor-actions {
+    gap: 8px;
+  }
+  .handover-save-btn,
+  .handover-cancel-btn,
+  .handover-delete-btn {
+    padding: 9px 16px;
+    font-size: 0.82rem;
   }
 }
 

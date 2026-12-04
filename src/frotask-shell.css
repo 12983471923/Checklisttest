@@ -1052,9 +1052,27 @@
     width: 100%;
   }
 
+  .frotask-checklist-header {
+    margin-bottom: 16px;
+    gap: 12px;
+  }
+
+  .frotask-progress-stat {
+    padding: 14px 16px;
+  }
+
+  .frotask-progress-stat-pct {
+    font-size: 32px;
+  }
+
+  .frotask-progress-stat-sign {
+    font-size: 20px;
+  }
+
   .frotask-meta-strip {
     flex-direction: column;
     align-items: stretch;
+    padding: 10px 12px;
   }
 
   .frotask-meta-strip-actions {
@@ -1068,14 +1086,22 @@
   }
 
   .frotask-task-main {
-    gap: 16px;
+    gap: 12px;
+  }
+
+  .frotask-app .task-card {
+    gap: 8px;
   }
 
   .frotask-app .working-btn,
   .frotask-app .add-note-btn,
   .frotask-app .edit-note-btn {
-    padding: 10px 16px;
-    font-size: 13px;
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+
+  .frotask-meta-strip-compact {
+    margin-bottom: 16px;
   }
 }
 
@@ -1239,7 +1265,7 @@
 
 .ft-display-title {
   margin: 0;
-  font-size: clamp(2rem, 4vw, 3rem);
+  font-size: clamp(1.4rem, 6vw, 3rem);
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -2141,6 +2167,45 @@
 .wx-attr a {
   color: var(--ft-on-surface-variant);
   text-decoration: underline;
+}
+
+/* Panel pages — mobile */
+@media (max-width: 768px) {
+  .ft-card {
+    padding: 20px;
+  }
+
+  .ft-card-top {
+    margin-bottom: 16px;
+  }
+
+  .ft-icon-circle {
+    width: 48px;
+    height: 48px;
+  }
+
+  .ft-icon-circle .material-symbols-outlined {
+    font-size: 24px;
+  }
+
+  .ft-page-subtitle {
+    font-size: 14px;
+  }
+
+  .frotask-panel-view .header-card {
+    padding: 16px;
+  }
+}
+
+/* Small phones */
+@media (max-width: 480px) {
+  .frotask-checklist-title {
+    font-size: 20px;
+  }
+
+  .frotask-progress-stat-pct {
+    font-size: 26px;
+  }
 }
 
 /* Mobile: bottom sheet */

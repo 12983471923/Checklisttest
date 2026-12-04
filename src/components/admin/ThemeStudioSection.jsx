@@ -4,6 +4,7 @@ import {
   FONT_OPTIONS,
   SHADOW_OPTIONS,
   BUILT_IN_PRESETS,
+  CHRISTMAS_PRESETS,
   subscribeAppTheme,
   saveAppTheme,
   resetAppTheme,
@@ -200,6 +201,7 @@ const SECTION_IDS = {
   Shapes:     'ts-sec-shapes',
   Tasks:      'ts-sec-tasks',
   Presets:    'ts-sec-presets',
+  Christmas:  'ts-sec-christmas',
 };
 
 export default function ThemeStudioSection() {
@@ -488,7 +490,42 @@ export default function ThemeStudioSection() {
 
           {/* ── PRESETS ────────────────────────────── */}
           <section className="ts-section" id={SECTION_IDS.Presets}>
-            <h3 className="ts-section-title">Built-in Presets</h3>
+            {/* Christmas Collection */}
+            <div className="ts-preset-category-header">
+              <span className="material-symbols-outlined ts-xmas-icon">ac_unit</span>
+              <div>
+                <h3 className="ts-section-title ts-section-title--xmas">Christmas Collection</h3>
+                <p className="ts-section-hint">Six seasonal themes — hover to preview, click to apply</p>
+              </div>
+            </div>
+            <div className="ts-preset-grid ts-preset-grid--xmas">
+              {CHRISTMAS_PRESETS.map((preset) => (
+                <button
+                  key={preset.name}
+                  type="button"
+                  className={`ts-preset-card ts-preset-card--xmas${activePresetName === preset.name ? ' is-active' : ''}`}
+                  onClick={() => handleApplyBuiltIn(preset)}
+                  onMouseEnter={() => setHoveredPreset(preset)}
+                  onMouseLeave={() => setHoveredPreset(null)}
+                  title={preset.description}
+                >
+                  <div className="ts-preset-card-header">
+                    <div className="ts-preset-swatches">
+                      {preset.swatch.map((c, i) => (
+                        <span key={i} className="ts-preset-swatch" style={{ background: c }} />
+                      ))}
+                    </div>
+                    <span className={`ts-preset-mode ts-preset-mode--${preset.mode || 'light'}`}>
+                      {preset.mode === 'dark' ? 'D' : 'L'}
+                    </span>
+                  </div>
+                  <span className="ts-preset-card-name">{preset.name}</span>
+                  <span className="ts-preset-card-desc">{preset.description}</span>
+                </button>
+              ))}
+            </div>
+
+            <h3 className="ts-section-title" style={{ marginTop: 20 }}>All Themes</h3>
             <p className="ts-section-hint">Hover to preview · Click to load into draft · Publish to apply to all staff</p>
             <div className="ts-preset-grid">
               {BUILT_IN_PRESETS.map((preset) => (
@@ -536,6 +573,52 @@ export default function ThemeStudioSection() {
                   </button>
                 </div>
               ))}
+            </div>
+          </section>
+
+          {/* ── CHRISTMAS DECORATIONS ──────────────── */}
+          <section className="ts-section ts-section--xmas" id={SECTION_IDS.Christmas}>
+            <div className="ts-xmas-header">
+              <span className="material-symbols-outlined">ac_unit</span>
+              <div>
+                <h3 className="ts-section-title ts-section-title--xmas">Christmas Decorations</h3>
+                <p className="ts-section-hint">Enable falling snow and festive lights. Independent of the color theme — publish to apply for all staff.</p>
+              </div>
+            </div>
+            <div className="ts-subsection">
+              <div className="ts-row">
+                <span className="ts-label">Enable decorations</span>
+                <label className="ts-xmas-toggle">
+                  <input
+                    type="checkbox"
+                    checked={form.xmasEnabled ?? false}
+                    onChange={e => set('xmasEnabled', e.target.checked)}
+                  />
+                  <span className="ts-xmas-toggle-track" />
+                </label>
+              </div>
+              {(form.xmasEnabled) && (
+                <div className="ts-row">
+                  <span className="ts-label">Intensity</span>
+                  <div className="ts-xmas-intensity">
+                    {[
+                      { value: 'subtle',  label: 'Subtle',  hint: 'Light snow, no lights' },
+                      { value: 'normal',  label: 'Normal',  hint: 'Snow + string lights' },
+                      { value: 'festive', label: 'Festive', hint: 'Full snow, lights & card shimmer' },
+                    ].map(opt => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`ts-xmas-intensity-btn${(form.xmasIntensity ?? 'subtle') === opt.value ? ' is-active' : ''}`}
+                        onClick={() => set('xmasIntensity', opt.value)}
+                        title={opt.hint}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </section>
 

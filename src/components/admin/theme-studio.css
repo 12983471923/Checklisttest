@@ -827,3 +827,140 @@
     gap: 6px;
   }
 }
+
+/* ── Christmas Collection styles ──────────────────────────────── */
+
+.ts-preset-category-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.ts-xmas-icon {
+  font-size: 22px;
+  color: #2a8060;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.ts-preset-category-header .ts-section-title {
+  margin: 0 0 2px;
+}
+
+.ts-section-title--xmas {
+  margin: 0 0 2px !important;
+}
+
+.ts-preset-grid--xmas {
+  margin-bottom: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--ft-outline-variant);
+}
+
+.ts-preset-card--xmas.is-active {
+  border-color: #2a8060;
+  box-shadow: 0 0 0 1px #2a8060;
+}
+
+/* ── Christmas Decorations section ───────────────────────────── */
+
+.ts-section--xmas {
+  border: 1px dashed var(--ft-outline-variant);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 2px;
+}
+
+.ts-xmas-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.ts-xmas-header .material-symbols-outlined {
+  font-size: 24px;
+  color: #2a8060;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Toggle */
+.ts-xmas-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.ts-xmas-toggle input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.ts-xmas-toggle-track {
+  display: block;
+  width: 44px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--ft-surface-container-high);
+  border: 1px solid var(--ft-outline-variant);
+  position: relative;
+  transition: background 0.2s, border-color 0.2s;
+  flex-shrink: 0;
+}
+
+.ts-xmas-toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ft-on-surface-variant);
+  transition: transform 0.2s, background 0.2s;
+}
+
+.ts-xmas-toggle input:checked + .ts-xmas-toggle-track {
+  background: #2a8060;
+  border-color: #2a8060;
+}
+
+.ts-xmas-toggle input:checked + .ts-xmas-toggle-track::after {
+  transform: translateX(20px);
+  background: #ffffff;
+}
+
+/* Intensity buttons */
+.ts-xmas-intensity {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ts-xmas-intensity-btn {
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--ft-outline-variant);
+  background: var(--ft-surface-container);
+  color: var(--ft-on-surface-variant);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.ts-xmas-intensity-btn:hover {
+  background: var(--ft-surface-container-high);
+  color: var(--ft-on-surface);
+}
+
+.ts-xmas-intensity-btn.is-active {
+  background: #2a8060;
+  border-color: #2a8060;
+  color: #ffffff;
+}

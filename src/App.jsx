@@ -29,6 +29,7 @@ import { useAppTheme } from "./hooks/useAppTheme";
 import { useAnnouncements } from "./hooks/useAnnouncements";
 import AnnouncementOverlay from "./components/announcement/AnnouncementOverlay";
 import AnnouncementBell from "./components/announcement/AnnouncementBell";
+import ChristmasDecorations from "./components/christmas/ChristmasDecorations";
 import "./components/announcement/announcement.css";
 import AuthLoginForm from "./components/AuthLoginForm";
 import HskLoginForm from "./components/hsk/HskLoginForm";
@@ -207,6 +208,7 @@ function ChecklistApp({ userProfile, currentUser }) {
   const [showHandoverFullscreen, setShowHandoverFullscreen] = useState(false);
   const [handoverDate, setHandoverDate] = useState(new Date().toISOString().split('T')[0]);
   const [handoverNotes, setHandoverNotes] = useState("");
+  const [handoverSaving, setHandoverSaving] = useState(false);
   const [savedHandovers, setSavedHandovers] = useState({});
   const [wakeUpCalls, setWakeUpCalls] = useState([]);
   const [showWakeUpModal, setShowWakeUpModal] = useState(false);
@@ -453,6 +455,7 @@ function ChecklistApp({ userProfile, currentUser }) {
   }, []);
 
   const saveHandoverNotes = useCallback(async () => {
+    setHandoverSaving(true);
     try {
       const validation = validateUserInput(handoverNotes, 'longText');
       const safeNotes = validation.valid ? validation.value : handoverNotes.substring(0, 10000);
@@ -461,6 +464,8 @@ function ChecklistApp({ userProfile, currentUser }) {
     } catch (error) {
       console.error('Error saving handover notes:', error);
       alert('Failed to save handover notes. Please try again.');
+    } finally {
+      setHandoverSaving(false);
     }
   }, [handoverDate, handoverNotes]);
 
@@ -748,6 +753,7 @@ function ChecklistApp({ userProfile, currentUser }) {
 
     return (
     <div className="frotask-app">
+      <ChristmasDecorations />
       <aside className={`app-nav-sidebar ${mobileNavOpen ? 'is-open' : ''}`}>
         <div className="app-nav-brand">
           <div className="app-nav-brand-row">
@@ -1351,45 +1357,46 @@ function ChecklistApp({ userProfile, currentUser }) {
                     className="handover-main-date-input"
                   />
                   <div className="handover-date-display">
-                    {new Date(handoverDate).toLocaleDateString('en-GB', { 
-                      weekday: 'long', 
-                      year: 'numeric', 
-                      month: 'long', 
-                      day: 'numeric' 
-                    })}
+                    <div className="handover-date-display-day">
+                      {new Date(handoverDate).toLocaleDateString('en-GB', { weekday: 'long' })}
+                    </div>
+                    <div className="handover-date-display-full">
+                      {new Date(handoverDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    </div>
                   </div>
                 </div>
 
                 <div className="handover-quick-nav">
                   <h4>Quick Navigation</h4>
-                  <div className="handover-nav-buttons">
-                    <button
-                      className="handover-nav-btn"
-                      onClick={() => {
-                        const yesterday = new Date();
-                        yesterday.setDate(yesterday.getDate() - 1);
-                        handleDateChange(yesterday.toISOString().split('T')[0]);
-                      }}
-                    >
-                      ← Yesterday
-                    </button>
-                    <button
-                      className="handover-nav-btn"
-                      onClick={() => handleDateChange(new Date().toISOString().split('T')[0])}
-                    >
-                      Today
-                    </button>
-                    <button
-                      className="handover-nav-btn"
-                      onClick={() => {
-                        const tomorrow = new Date();
-                        tomorrow.setDate(tomorrow.getDate() + 1);
-                        handleDateChange(tomorrow.toISOString().split('T')[0]);
-                      }}
-                    >
-                      Tomorrow →
-                    </button>
-                  </div>
+                  {(() => {
+                    const today = new Date().toISOString().split('T')[0];
+                    const yd = new Date(); yd.setDate(yd.getDate() - 1);
+                    const yest = yd.toISOString().split('T')[0];
+                    const td = new Date(); td.setDate(td.getDate() + 1);
+                    const tmrw = td.toISOString().split('T')[0];
+                    return (
+                      <div className="handover-nav-buttons">
+                        <button
+                          className={`handover-nav-btn${handoverDate === yest ? ' is-active' : ''}`}
+                          onClick={() => handleDateChange(yest)}
+                        >
+                          ← Yesterday
+                        </button>
+                        <button
+                          className={`handover-nav-btn${handoverDate === today ? ' is-active' : ''}`}
+                          onClick={() => handleDateChange(today)}
+                        >
+                          Today
+                        </button>
+                        <button
+                          className={`handover-nav-btn${handoverDate === tmrw ? ' is-active' : ''}`}
+                          onClick={() => handleDateChange(tmrw)}
+                        >
+                          Tomorrow →
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="handover-history">
@@ -1474,12 +1481,17 @@ function ChecklistApp({ userProfile, currentUser }) {
               {/* Right side - Notes editing */}
               <div className="handover-editor">
                 <div className="handover-editor-header">
-                  <h3>
-                    <span className="material-symbols-outlined">
-                      {savedHandovers[handoverDate] ? 'edit_note' : 'add_notes'}
+                  <div className="handover-editor-title-group">
+                    <h3>
+                      <span className="material-symbols-outlined">
+                        {savedHandovers[handoverDate] ? 'edit_note' : 'add_notes'}
+                      </span>
+                      {savedHandovers[handoverDate] ? 'Edit Notes' : 'New Notes'}
+                    </h3>
+                    <span className="handover-editor-date-label">
+                      {new Date(handoverDate).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
                     </span>
-                    {savedHandovers[handoverDate] ? 'Edit Notes' : 'Add Notes'}
-                  </h3>
+                  </div>
                   <div className="handover-editor-info">
                     {handoverNotes && (
                       <span className="handover-word-count">
@@ -1521,9 +1533,9 @@ function ChecklistApp({ userProfile, currentUser }) {
                 />
 
                 <div className="handover-editor-actions">
-                  <button className="handover-save-btn" onClick={saveHandoverNotes}>
-                    <span className="material-symbols-outlined">save</span>
-                    Save Notes
+                  <button className="handover-save-btn" onClick={saveHandoverNotes} disabled={handoverSaving}>
+                    <span className="material-symbols-outlined">{handoverSaving ? 'hourglass_empty' : 'save'}</span>
+                    {handoverSaving ? 'Saving…' : 'Save Notes'}
                   </button>
                   <button className="handover-cancel-btn" onClick={() => setShowHandoverModal(false)}>
                     <span className="material-symbols-outlined">close</span>
