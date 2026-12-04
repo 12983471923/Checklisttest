@@ -9,6 +9,9 @@ import {
   where,
   orderBy,
   limit,
+  getDocs,
+  writeBatch,
+  getCountFromServer,
   Timestamp,
 } from 'firebase/firestore';
 import { db } from './config';
@@ -188,6 +191,40 @@ export const subscribeToReportHistory = (callback) => {
     (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
     (err) => console.error('shift-report history sub error', err)
   );
+};
+
+// Returns the total number of shift reports in Firestore (not capped by UI limit).
+export const getReportTotalCount = async () => {
+  const snap = await getCountFromServer(collection(db, REPORTS_COLLECTION));
+  return snap.data().count;
+};
+
+// Deletes a single report and all associated shift-issues (cascade).
+// Requires admin; enforced by Firestore rules.
+export const deleteReport = async (reportId) => {
+  const issuesSnap = await getDocs(
+    query(collection(db, ISSUES_COLLECTION), where('reportId', '==', reportId))
+  );
+  const batch = writeBatch(db);
+  issuesSnap.docs.forEach((d) => batch.delete(d.ref));
+  batch.delete(doc(db, REPORTS_COLLECTION, reportId));
+  await batch.commit();
+};
+
+// Deletes every report and every issue document. Operates in batches of 490
+// to stay within Firestore's 500-operation limit per batch.
+// Requires admin; enforced by Firestore rules.
+export const deleteAllReports = async () => {
+  const [reportsSnap, issuesSnap] = await Promise.all([
+    getDocs(collection(db, REPORTS_COLLECTION)),
+    getDocs(collection(db, ISSUES_COLLECTION)),
+  ]);
+  const all = [...reportsSnap.docs, ...issuesSnap.docs];
+  for (let i = 0; i < all.length; i += 490) {
+    const batch = writeBatch(db);
+    all.slice(i, i + 490).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
 };
 
 export const formatReportTime = (ts) => {

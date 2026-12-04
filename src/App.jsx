@@ -25,6 +25,11 @@ import {
 } from "./firebase/database";
 import { signOutUser } from "./firebase/auth";
 import { isAdminEmail } from "./config/admin";
+import { useAppTheme } from "./hooks/useAppTheme";
+import { useAnnouncements } from "./hooks/useAnnouncements";
+import AnnouncementOverlay from "./components/announcement/AnnouncementOverlay";
+import AnnouncementBell from "./components/announcement/AnnouncementBell";
+import "./components/announcement/announcement.css";
 import AuthLoginForm from "./components/AuthLoginForm";
 import HskLoginForm from "./components/hsk/HskLoginForm";
 import HskDashboard from "./components/hsk/HskDashboard";
@@ -168,6 +173,15 @@ function ChecklistApp({ userProfile, currentUser }) {
   const displayName = userProfile?.displayName || currentUser?.displayName || currentUser?.email || "Authenticated user";
   // Admin requires BOTH the hardcoded admin email AND the Firestore role.
   const isAdmin = isAdminEmail(currentUser?.email) && userProfile?.role === "admin";
+  const role = userProfile?.role ?? userProfile?.Role ?? 'staff';
+
+  // Apply admin-published theme overrides globally via CSS injection.
+  useAppTheme();
+
+  // Announcement state — shared between overlay and bell.
+  const { toShow: annToShow, bellAnnouncements, dismiss: annDismiss, acknowledge: annAck, reopen: annReopen } =
+    useAnnouncements(currentUser, role, isAdmin);
+
   const { isReceptionWidgetVisible, hotelInfo } = useDashboardConfig();
   const [showAdmin, setShowAdmin] = useState(false);
   const isMobile = useIsMobile();
@@ -814,6 +828,7 @@ function ChecklistApp({ userProfile, currentUser }) {
             <ThemeToggle />
           </div>
           <div className="app-top-bar-header-actions">
+            <AnnouncementBell announcements={bellAnnouncements} onReopen={annReopen} />
             {isAdmin && (
               <button type="button" className="ft-icon-btn" onClick={() => setShowAdmin(true)} title="Admin panel" aria-label="Admin panel">
                 <span className="material-symbols-outlined">admin_panel_settings</span>
@@ -2151,6 +2166,13 @@ function ChecklistApp({ userProfile, currentUser }) {
         <FloatingMapButton />
         <FloatingHskWidget currentUser={currentUser} userProfile={userProfile} />
       </div>
+
+      {/* Announcement overlay — renders above all content, below admin panel */}
+      <AnnouncementOverlay
+        announcements={annToShow}
+        onDismiss={annDismiss}
+        onAcknowledge={annAck}
+      />
 
       {/* Admin Panel (admin only) */}
       {showAdmin && isAdmin && <AdminPanel onClose={() => setShowAdmin(false)} />}

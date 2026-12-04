@@ -30,16 +30,22 @@ import ThemeToggle from './ThemeToggle';
 
 import ExploreAdminSection from './ExploreAdminSection';
 import DashboardConfigSection from './admin/DashboardConfigSection';
+import ThemeStudioSection from './admin/ThemeStudioSection';
+import AnnouncementsSection from './admin/AnnouncementsSection';
+import './admin/theme-studio.css';
+import './admin/announcements-admin.css';
 
 const SECTIONS = [
-  { id: 'tasks', label: 'Tasks', icon: 'checklist' },
-  { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
-  { id: 'explore', label: 'Explore Copenhagen', icon: 'explore' },
-  { id: 'users', label: 'Users', icon: 'group' },
-  { id: 'instructions', label: 'Instructions', icon: 'assignment' },
-  { id: 'downtime', label: 'Downtime Times', icon: 'schedule' },
-  { id: 'breakfast', label: 'Breakfast Times', icon: 'free_breakfast' },
-  { id: 'pricing', label: 'Pricing', icon: 'payments' },
+  { id: 'tasks',         label: 'Tasks',             icon: 'checklist' },
+  { id: 'dashboard',     label: 'Dashboard',          icon: 'dashboard' },
+  { id: 'theme-studio',  label: 'Theme Studio',       icon: 'palette' },
+  { id: 'announcements', label: 'Announcements',      icon: 'campaign' },
+  { id: 'explore',       label: 'Explore Copenhagen', icon: 'explore' },
+  { id: 'users',         label: 'Users',              icon: 'group' },
+  { id: 'instructions',  label: 'Instructions',       icon: 'assignment' },
+  { id: 'downtime',      label: 'Downtime Times',     icon: 'schedule' },
+  { id: 'breakfast',     label: 'Breakfast Times',    icon: 'free_breakfast' },
+  { id: 'pricing',       label: 'Pricing',            icon: 'payments' },
 ];
 
 const AdminPanel = ({ onClose }) => {
@@ -99,6 +105,8 @@ const AdminPanel = ({ onClose }) => {
           <main className="admin-content">
             {activeSection === 'tasks' && <TasksSection />}
             {activeSection === 'dashboard' && <DashboardConfigSection />}
+            {activeSection === 'theme-studio' && <ThemeStudioSection />}
+            {activeSection === 'announcements' && <AnnouncementsSection />}
             {activeSection === 'explore' && <ExploreAdminSection />}
             {activeSection === 'users' && <UsersSection />}
             {activeSection === 'instructions' && <InstructionsSection />}

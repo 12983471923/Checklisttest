@@ -8,6 +8,9 @@ import HskMobilePortal from './mobile/HskMobilePortal';
 import TeamHandoverPanel from '../TeamHandoverPanel';
 import ThemeToggle from '../ThemeToggle';
 import { useDashboardConfig } from '../../hooks/useDashboardConfig';
+import { useAnnouncements } from '../../hooks/useAnnouncements';
+import AnnouncementOverlay from '../announcement/AnnouncementOverlay';
+import AnnouncementBell from '../announcement/AnnouncementBell';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   subscribeRooms,
@@ -30,6 +33,9 @@ export default function HskPortalLayout({
 }) {
   const isMobile = useIsMobile();
   const { hotelInfo, isHskWidgetVisible } = useDashboardConfig();
+
+  const { toShow: annToShow, bellAnnouncements, dismiss: annDismiss, acknowledge: annAck, reopen: annReopen } =
+    useAnnouncements(user, role, isAdmin);
 
   const showHotelInfo = isHskWidgetVisible('hotel-info');
   const showHandovers = isHskWidgetVisible('team-handovers');
@@ -121,6 +127,7 @@ export default function HskPortalLayout({
         <div className="hsk-nav-footer">
           <div className="hsk-nav-footer-theme">
             <ThemeToggle />
+            <AnnouncementBell announcements={bellAnnouncements} onReopen={annReopen} />
           </div>
           {isAdminView && onSwitchToReception && (
             <button type="button" className="hsk-nav-switch-btn" onClick={onSwitchToReception}>
@@ -219,6 +226,12 @@ export default function HskPortalLayout({
           </div>
         )}
       </main>
+
+      <AnnouncementOverlay
+        announcements={annToShow}
+        onDismiss={annDismiss}
+        onAcknowledge={annAck}
+      />
     </div>
   );
 }

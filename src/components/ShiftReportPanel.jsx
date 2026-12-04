@@ -4,6 +4,9 @@ import {
   acknowledgeReport,
   addReportCorrection,
   resolveIssue,
+  deleteReport,
+  deleteAllReports,
+  getReportTotalCount,
   subscribeToPreviousShiftReport,
   subscribeToCurrentShiftReports,
   subscribeToUnresolvedIssues,
@@ -301,8 +304,58 @@ function NewReportTab({
   );
 }
 
-function HistoryTab({ history }) {
+function HistoryTab({ history, isAdmin, onDelete, onClearAll }) {
   const [expanded, setExpanded] = useState(null);
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [totalCount, setTotalCount] = useState(null);
+  const [fetchingCount, setFetchingCount] = useState(false);
+
+  // Close dropdown on any outside click
+  useEffect(() => {
+    if (!openMenuId) return;
+    const close = () => setOpenMenuId(null);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [openMenuId]);
+
+  const handleDelete = async (report) => {
+    setOpenMenuId(null);
+    if (!window.confirm(
+      `Delete the ${report.shift} shift report from ${report.date}?\nThis also removes associated issues and cannot be undone.`
+    )) return;
+    setDeletingId(report.id);
+    try {
+      await onDelete(report.id);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleShowClearConfirm = async () => {
+    setConfirmClearAll(true);
+    setTotalCount(null);
+    setFetchingCount(true);
+    try {
+      setTotalCount(await getReportTotalCount());
+    } catch {
+      setTotalCount(null); // falls back to "all reports" wording
+    } finally {
+      setFetchingCount(false);
+    }
+  };
+
+  const handleClearAll = async () => {
+    setClearing(true);
+    try {
+      await onClearAll();
+      setConfirmClearAll(false);
+    } finally {
+      setClearing(false);
+    }
+  };
 
   if (history.length === 0) {
     return <p className="ft-muted sr-empty">No shift reports have been submitted yet.</p>;
@@ -310,37 +363,120 @@ function HistoryTab({ history }) {
 
   return (
     <div className="sr-history-list">
+      {isAdmin && (
+        <div className="sr-history-actions">
+          {!confirmClearAll ? (
+            <button
+              type="button"
+              className="ft-btn-ghost sr-clear-all-btn"
+              onClick={handleShowClearConfirm}
+            >
+              <span className="material-symbols-outlined">delete_sweep</span>
+              Clear All Reports
+            </button>
+          ) : (
+            <div className="sr-clear-confirm">
+              <span className="material-symbols-outlined">warning</span>
+              <div className="sr-clear-confirm-body">
+                <span className="sr-clear-confirm-text">
+                  {fetchingCount
+                    ? 'Counting reports…'
+                    : totalCount !== null
+                      ? <>Permanently delete all <strong>{totalCount}</strong> shift report{totalCount !== 1 ? 's' : ''} and all associated issues? <strong>This cannot be undone.</strong></>
+                      : <>Permanently delete <strong>all shift reports</strong> — including any older reports not shown in this view — and all associated issues? <strong>This cannot be undone.</strong></>
+                  }
+                </span>
+                <div className="sr-clear-confirm-actions">
+                  <button
+                    type="button"
+                    className="ft-btn-ghost"
+                    onClick={() => setConfirmClearAll(false)}
+                    disabled={clearing}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="sr-btn-danger"
+                    onClick={handleClearAll}
+                    disabled={clearing}
+                  >
+                    {clearing
+                      ? 'Deleting…'
+                      : totalCount !== null
+                        ? `Delete All ${totalCount} Reports`
+                        : 'Delete All Reports'
+                    }
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {history.map((report) => (
         <article
           key={report.id}
           className={`ft-card sr-history-item ${expanded === report.id ? 'is-expanded' : ''}`}
         >
-          <button
-            type="button"
-            className="sr-history-item-header"
-            onClick={() => setExpanded(expanded === report.id ? null : report.id)}
-          >
-            <div className="sr-history-item-left">
-              <ShiftBadge shift={report.shift} />
-              <div>
-                <span className="sr-history-date">{report.date}</span>
-                <span className="sr-history-by ft-muted">
-                  {report.submittedBy?.displayName || 'Staff'} · {formatReportTime(report.submittedAt)}
+          <div className="sr-history-item-header-row">
+            <button
+              type="button"
+              className="sr-history-item-header"
+              onClick={() => setExpanded(expanded === report.id ? null : report.id)}
+            >
+              <div className="sr-history-item-left">
+                <ShiftBadge shift={report.shift} />
+                <div>
+                  <span className="sr-history-date">{report.date}</span>
+                  <span className="sr-history-by ft-muted">
+                    {report.submittedBy?.displayName || 'Staff'} · {formatReportTime(report.submittedAt)}
+                  </span>
+                </div>
+              </div>
+              <div className="sr-history-item-right">
+                {report.acknowledged && (
+                  <span className="sr-ack-pill">
+                    <span className="material-symbols-outlined">check_circle</span>
+                    Acknowledged
+                  </span>
+                )}
+                <span className="material-symbols-outlined sr-history-chevron">
+                  {expanded === report.id ? 'expand_less' : 'expand_more'}
                 </span>
               </div>
-            </div>
-            <div className="sr-history-item-right">
-              {report.acknowledged && (
-                <span className="sr-ack-pill">
-                  <span className="material-symbols-outlined">check_circle</span>
-                  Acknowledged
-                </span>
-              )}
-              <span className="material-symbols-outlined sr-history-chevron">
-                {expanded === report.id ? 'expand_less' : 'expand_more'}
-              </span>
-            </div>
-          </button>
+            </button>
+
+            {isAdmin && (
+              <div className="sr-report-menu" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  className="ft-icon-btn sr-report-menu-btn"
+                  onClick={() => setOpenMenuId(openMenuId === report.id ? null : report.id)}
+                  disabled={deletingId === report.id}
+                  aria-label="Report actions"
+                >
+                  <span className="material-symbols-outlined">
+                    {deletingId === report.id ? 'hourglass_empty' : 'more_vert'}
+                  </span>
+                </button>
+                {openMenuId === report.id && (
+                  <div className="sr-report-menu-dropdown">
+                    <button
+                      type="button"
+                      className="sr-report-menu-item sr-report-menu-item--danger"
+                      onClick={() => handleDelete(report)}
+                    >
+                      <span className="material-symbols-outlined">delete</span>
+                      Delete Report
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           {expanded === report.id && <ReportSections report={report} />}
         </article>
       ))}
@@ -423,7 +559,7 @@ export default function ShiftReportPanel({ shift, currentUser, userProfile, isAd
       await acknowledgeReport(prevReport.id, user);
     } catch (err) {
       console.error('Error acknowledging report:', err);
-      alert('Failed to acknowledge report. Please try again.');
+      alert(`Failed to acknowledge report. (${err.code ?? err.message ?? 'unknown error'})`);
     } finally {
       setAcknowledging(false);
     }
@@ -439,6 +575,24 @@ export default function ShiftReportPanel({ shift, currentUser, userProfile, isAd
     } catch (err) {
       console.error('Error resolving issue:', err);
       alert('Failed to resolve issue. Please try again.');
+    }
+  };
+
+  const handleDeleteReport = async (reportId) => {
+    try {
+      await deleteReport(reportId);
+    } catch (err) {
+      console.error('Error deleting report:', err);
+      alert(`Failed to delete report. (${err.code ?? err.message ?? 'unknown error'})`);
+    }
+  };
+
+  const handleClearAllReports = async () => {
+    try {
+      await deleteAllReports();
+    } catch (err) {
+      console.error('Error clearing reports:', err);
+      alert(`Failed to clear reports. (${err.code ?? err.message ?? 'unknown error'})`);
     }
   };
 
@@ -532,7 +686,14 @@ export default function ShiftReportPanel({ shift, currentUser, userProfile, isAd
             alreadySubmitted={alreadySubmittedToday}
           />
         )}
-        {activeTab === 'history' && <HistoryTab history={history} />}
+        {activeTab === 'history' && (
+          <HistoryTab
+            history={history}
+            isAdmin={isAdmin}
+            onDelete={handleDeleteReport}
+            onClearAll={handleClearAllReports}
+          />
+        )}
       </div>
     </div>
   );
