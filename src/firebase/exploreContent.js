@@ -27,6 +27,8 @@ export const PLACE_FIELDS = [
   'travelMode',
   'categoryId',
   'type',
+  'coords',
+  'coordsVerified',
 ];
 
 export const CATEGORY_FIELDS = ['name', 'icon', 'description', 'note'];
@@ -422,6 +424,62 @@ export const runAutoSync = async (content, user) => {
     ...content,
     places,
     lastAutoSync: Timestamp.now(),
+  });
+};
+
+// --- Migration helpers ---
+
+export const getMigrationPreview = (existingContent, seed) => {
+  const existingIds = new Set((existingContent?.places || []).map((p) => p.id));
+  const existingCatIds = new Set((existingContent?.categories || []).map((c) => c.id));
+
+  const newPlaces = (seed.places || []).filter((p) => !existingIds.has(p.id));
+  const newCategories = (seed.categories || []).filter((c) => !existingCatIds.has(c.id));
+
+  const coordUpdates = (existingContent?.places || []).filter((existing) => {
+    if (existing.coords && Array.isArray(existing.coords) && existing.coords.length === 2) return false;
+    const seedPlace = (seed.places || []).find((p) => p.id === existing.id);
+    return seedPlace?.coords && Array.isArray(seedPlace.coords) && seedPlace.coords.length === 2;
+  });
+
+  return { newPlaces, newCategories, coordUpdates };
+};
+
+export const migrateExploreContent = async (existingContent, seed) => {
+  const { newPlaces, newCategories, coordUpdates } = getMigrationPreview(existingContent, seed);
+
+  if (newPlaces.length === 0 && newCategories.length === 0 && coordUpdates.length === 0) {
+    return existingContent;
+  }
+
+  // Merge categories — existing order preserved; new categories appended
+  const maxOrder = Math.max(...(existingContent?.categories || []).map((c) => c.order ?? 0), -1);
+  const mergedCategories = [
+    ...(existingContent?.categories || []),
+    ...newCategories.map((c, i) => ({ ...c, order: maxOrder + 1 + i })),
+  ];
+
+  // Merge places — existing places preserved; new places appended; empty coords filled from seed
+  const coordMap = Object.fromEntries(
+    (seed.places || [])
+      .filter((p) => p.coords && Array.isArray(p.coords))
+      .map((p) => [p.id, { coords: p.coords, coordsVerified: p.coordsVerified ?? false }])
+  );
+
+  const mergedPlaces = [
+    ...(existingContent?.places || []).map((p) => {
+      if (coordMap[p.id] && (!p.coords || !Array.isArray(p.coords) || p.coords.length !== 2)) {
+        return { ...p, ...coordMap[p.id] };
+      }
+      return p;
+    }),
+    ...newPlaces,
+  ];
+
+  return saveExploreContent({
+    ...(existingContent || {}),
+    categories: mergedCategories,
+    places: mergedPlaces,
   });
 };
 

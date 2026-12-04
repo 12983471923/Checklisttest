@@ -57,22 +57,32 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   .admin-body {
+    flex-direction: column;
     padding: 12px;
-  }
-
-  .admin-section {
-    padding: 16px;
+    gap: 12px;
   }
 
   .admin-nav {
+    position: static;
+    top: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    min-width: auto;
     padding: 6px;
   }
 
   .admin-nav-item {
-    min-height: 44px;
-    padding: 10px 14px;
+    flex: 1 1 calc(50% - 4px);
+    min-height: 40px;
+    font-size: 0.82rem;
+    padding: 8px 10px;
+    justify-content: flex-start;
+  }
+
+  .admin-section {
+    padding: 16px;
   }
 
   .admin-btn,
@@ -84,5 +94,11 @@
   .admin-input,
   .admin-textarea {
     font-size: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-nav-item {
+    flex: 1 1 100%;
   }
 }

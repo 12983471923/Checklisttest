@@ -1,10 +1,10 @@
 import React from 'react';
 
 export const HSK_MOBILE_NAV_ITEMS = [
-  { id: 'chat', label: 'Chat', icon: '💬' },
-  { id: 'tasks', label: 'Tasks', icon: '📋' },
-  { id: 'handovers', label: 'Handover', icon: '📝' },
-  { id: 'info', label: 'Info', icon: '🏨' },
+  { id: 'chat', label: 'Chat', icon: 'chat_bubble' },
+  { id: 'tasks', label: 'Tasks', icon: 'checklist' },
+  { id: 'handovers', label: 'Handover', icon: 'assignment' },
+  { id: 'info', label: 'Info', icon: 'hotel' },
 ];
 
 export default function HskMobileBottomNav({ active, onChange, badges = {}, items = HSK_MOBILE_NAV_ITEMS }) {
@@ -21,7 +21,7 @@ export default function HskMobileBottomNav({ active, onChange, badges = {}, item
           aria-current={active === item.id ? 'page' : undefined}
         >
           <span className="hsk-mobile-nav-icon" aria-hidden="true">
-            {item.icon}
+            <span className="material-symbols-outlined">{item.icon}</span>
             {badges[item.id] > 0 && (
               <span className="hsk-mobile-nav-badge">{badges[item.id] > 99 ? '99+' : badges[item.id]}</span>
             )}

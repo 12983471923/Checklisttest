@@ -290,11 +290,16 @@ export const useRealtimeChecklist = (shift, initials) => {
         const task = tasks.find((t) => t.id === id);
         if (!task) return;
 
-        const updatedTasks = tasks.map((task) =>
-          task.id === id
-            ? { ...task, inProgressBy: (task.inProgressBy || '') === initials ? '' : initials }
-            : { ...task, inProgressBy: task.inProgressBy || '' }
-        );
+        const updatedTasks = tasks.map((t) => {
+          if (t.id !== id) return { ...t, inProgressBy: t.inProgressBy || '' };
+          const isFinishing = (t.inProgressBy || '') === initials;
+          return {
+            ...t,
+            inProgressBy: isFinishing ? '' : initials,
+            completed: isFinishing ? true : t.completed,
+            doneBy: isFinishing ? initials : t.doneBy
+          };
+        });
 
         setTasks(updatedTasks);
 

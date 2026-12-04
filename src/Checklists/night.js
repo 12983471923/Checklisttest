@@ -1,7 +1,7 @@
 const night = [
   {
     id: 1,
-    text: "Handover + Security Round + Outdoor Music (by 22:00)",
+    text: "Handover, security round + turn off outdoor music by 22:00",
     info: `• Speak with the evening shift and ask if there are any updates, guest issues, or special situations that the night shift should be aware of.
 • Conduct a security round: check that signage is in place, public areas are secure, and that no guests are loitering unsafely.
 • Go to the back office. Near the emergency kit, there is a small control screen for the speakers.
@@ -9,7 +9,7 @@ const night = [
   },
   {
     id: 2,
-    text: "Count Cash Float (10,000 DKK - Danish currency only)",
+    text: "Count cash float (10,000 DKK, DKK only)",
     info: `• Before the evening shift leaves, open the cash drawer and count all physical money.
 • Make sure the float total is exactly 10,000 DKK. If it's more or less, inform the evening shift and resolve the discrepancy.
 • Use only Danish currency no Euros or foreign bills.
@@ -17,7 +17,7 @@ const night = [
   },
   {
     id: 3,
-    text: "Assign Remaining Rooms / Handle Overbookings",
+    text: "Assign rooms and handle overbookings",
     info: `• Go to Opera Cloud: Front Desk → Arrivals → Search.
 • Find unassigned reservations and assign available rooms to each guest.
 • In case of overbookings or full house, make smart decisions (e.g., prioritize loyal members, VIPs, or guests already checked in).`
@@ -31,7 +31,7 @@ const night = [
   },
   {
     id: 5,
-    text: "Scan & Archive Registration Cards + Print Registration cards for tomorrow",
+    text: "Scan, archive and print tomorrow's registration cards",
     info: `• Collect all signed registration cards from the shift.
 • At the printer/scanner, place the papers in the top scanner tray.
 • On the screen, select "Scanner."
@@ -59,7 +59,7 @@ Optional Manual Process:
   },
   {
     id: 7,
-    text: "Fill Out dagens tal",
+    text: "Fill out Dagens Tal occupancy report",
     info: `- You can find the Excel for dagens tal on our OneDrive. Use the total adults and children from today's and tomorrow's shift and enter them in dagens tal.
 - Go to Opera Cloud and check the Property Availability page. Enter the availability numbers and occupancy rate for tomorrow, as well as the number of arrivals, departures, and out of service/out of order rooms.
 - For the event field, use the printed Event Details List paper to fill out the field.
@@ -76,7 +76,7 @@ Optional Manual Process:
   },
   {
     id: 9,
-    text: "Check Netcompany Guests Have Been Charged",
+    text: "Verify Netcompany guest charges",
     info: `• Open Opera Cloud → Bookings → Manage reservation → Type "Netcompany" in Company box.
 • Search for Netcompany guests.
 • If charges are missing, verify them via emails or booking notes.
@@ -84,7 +84,7 @@ Optional Manual Process:
   },
   {
     id: 10,
-    text: "Verify Virtual Cards (Booking.com)",
+    text: "Verify Booking.com virtual cards",
     info: `• Login to Booking.com Extranet.
 • Go to: Finance → Virtual Card Management.
 • For each virtual card:
@@ -98,7 +98,7 @@ Optional Manual Process:
   },
   {
     id: 11,
-    text: "Enter Lufthansa Wake-Up Calls and Print the wakeup call report",
+    text: "Set Lufthansa wake-up calls and print report",
     info: `• Open Opera Cloud: Front Desk → Wake-Up Calls → New.
 • Input each Lufthansa room number, correct date, and requested time.
 • Double-check dates—some guests stay multiple nights.
@@ -108,7 +108,7 @@ Optional Manual Process:
   },
   {
     id: 12,
-    text: "Clean Coffee Machine around 02:00 + Restock Shop",
+    text: "Clean coffee machine (~02:00) and restock shop",
     info: `Coffee Machine:
 • Tap bottom-left of coffee machine screen.
 • Click settings icon → Schedule Cleaning.
@@ -123,14 +123,14 @@ Shop Restocking:
   },
   {
     id: 13,
-    text: "Delete Unnecessary 6PM Bookings",
+    text: "Delete 6PM guarantee bookings",
     info: `• In Opera Cloud: Front Desk → Arrivals → Search.
 • Cancel all reservations marked with 6PM guarantee before night audit begins.
 • This prevents overbooking and reporting issues.`
   },
   {
     id: 14,
-    text: "Check Mailbox",
+    text: "Reply to emails",
     info: `• All pending emails must be replied to by 03:00 if possible.
 • Prioritize guest inquiries, Booking.com, Lufthansa, and internal communication.`
   },
@@ -153,7 +153,7 @@ Night Audit:
   },
   {
     id: 16,
-    text: "Wake Lufthansa Crew + Prepare Breakfast+ Clean up after",
+    text: "Wake Lufthansa crew, prepare and clear breakfast",
     info: `Wake-Up call instruction:
 • Open a programme called Telavox.
 • Log in to the front desk phone, you can find the log in Username and Password on the login docs.
@@ -167,14 +167,14 @@ Breakfast:
   },
   {
     id: 17,
-    text: "When the end of the day is done print no show",
+    text: "Print No-Show report after Night Audit",
     info: `• Print the document:
   - Opera cloud → Reports → Manage Reports → Type "No show" → Edit and set the dates you want and print.
   - No-Shows → Place on Mie's desk.`
   },
   {
     id: 18,
-    text: "Restart Interface PC in the Basement Server Room",
+    text: "Restart Interface PC (basement server room)",
     info: `• When you reach the room, look for key at the top of the cabinet on the servers.
 • Login to the Interface computer using the approved credential document.
 • Open "Interface" program using the approved credential document.
@@ -191,14 +191,14 @@ Breakfast:
   },
   {
     id: 20,
-    text: "Check Traces (Fruit Baskets, RB to CC, Stayover Notes)",
+    text: "Review FRO traces (fruit baskets, RB to CC)",
     info: `• Opera Cloud → Bookings → Traces → Type "FRO" on the department.
 • Review and confirm all action items have been handled.
 • If any pending tasks remain, add to the handover notes.`
   },
   {
     id: 21,
-    text: "GDPR in the Garbage room",
+    text: "Dispose of GDPR documents",
     info: `• Collect outdated papers from back office.
 • Take to garbage room (in front of Freezer #4).
 • Put into GDPR bin.

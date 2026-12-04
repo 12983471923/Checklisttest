@@ -16,6 +16,8 @@ import {
 import {
   getBreakfastTimes,
   saveBreakfastTimes as saveBreakfastTimesToDB,
+  DEFAULT_WEEKDAY_TIMES,
+  DEFAULT_WEEKEND_TIMES,
   getPricingInfo,
   savePricingInfo as savePricingInfoToDB,
   DEFAULT_PRICING,
@@ -28,16 +30,25 @@ import ThemeToggle from './ThemeToggle';
 
 import ExploreAdminSection from './ExploreAdminSection';
 import DashboardConfigSection from './admin/DashboardConfigSection';
+import ThemeStudioSection from './admin/ThemeStudioSection';
+import AnnouncementsSection from './admin/AnnouncementsSection';
+import WelcomePopupSection from './admin/WelcomePopupSection';
+import './admin/theme-studio.css';
+import './admin/announcements-admin.css';
+import './admin/welcome-popup-admin.css';
 
 const SECTIONS = [
-  { id: 'tasks', label: 'Tasks', icon: '✅' },
-  { id: 'dashboard', label: 'Dashboard', icon: '📊' },
-  { id: 'explore', label: 'Explore Copenhagen', icon: '🗺️' },
-  { id: 'users', label: 'Users', icon: '👥' },
-  { id: 'instructions', label: 'Instructions', icon: '📋' },
-  { id: 'downtime', label: 'Downtime Times', icon: '⏱️' },
-  { id: 'breakfast', label: 'Breakfast Times', icon: '🍳' },
-  { id: 'pricing', label: 'Pricing', icon: '💰' },
+  { id: 'tasks',         label: 'Tasks',             icon: 'checklist' },
+  { id: 'dashboard',     label: 'Dashboard',          icon: 'dashboard' },
+  { id: 'theme-studio',  label: 'Theme Studio',       icon: 'palette' },
+  { id: 'announcements', label: 'Announcements',      icon: 'campaign' },
+  { id: 'welcome-popup', label: 'Welcome Popup',      icon: 'waving_hand' },
+  { id: 'explore',       label: 'Explore Copenhagen', icon: 'explore' },
+  { id: 'users',         label: 'Users',              icon: 'group' },
+  { id: 'instructions',  label: 'Instructions',       icon: 'assignment' },
+  { id: 'downtime',      label: 'Downtime Times',     icon: 'schedule' },
+  { id: 'breakfast',     label: 'Breakfast Times',    icon: 'free_breakfast' },
+  { id: 'pricing',       label: 'Pricing',            icon: 'payments' },
 ];
 
 const AdminPanel = ({ onClose }) => {
@@ -64,7 +75,9 @@ const AdminPanel = ({ onClose }) => {
       <div className="admin-panel">
         <header className="admin-topbar">
           <div className="admin-topbar-title">
-            <span className="admin-topbar-icon">🛠️</span>
+            <div className="admin-topbar-icon">
+              <span className="material-symbols-outlined">admin_panel_settings</span>
+            </div>
             <div>
               <h1>Admin Panel</h1>
               <p>Scandic Falkoner · {ADMIN_EMAIL}</p>
@@ -72,8 +85,8 @@ const AdminPanel = ({ onClose }) => {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <ThemeToggle />
-            <button className="admin-close-btn" onClick={onClose} title="Back to checklist">
-              ✕ Exit
+            <button className="admin-close-btn" onClick={onClose} title="Back to checklist" aria-label="Close admin panel">
+              <span className="material-symbols-outlined">close</span>
             </button>
           </div>
         </header>
@@ -86,7 +99,7 @@ const AdminPanel = ({ onClose }) => {
                 className={`admin-nav-item ${activeSection === section.id ? 'active' : ''}`}
                 onClick={() => setActiveSection(section.id)}
               >
-                <span className="admin-nav-icon">{section.icon}</span>
+                <span className="admin-nav-icon material-symbols-outlined">{section.icon}</span>
                 {section.label}
               </button>
             ))}
@@ -95,6 +108,9 @@ const AdminPanel = ({ onClose }) => {
           <main className="admin-content">
             {activeSection === 'tasks' && <TasksSection />}
             {activeSection === 'dashboard' && <DashboardConfigSection />}
+            {activeSection === 'theme-studio' && <ThemeStudioSection />}
+            {activeSection === 'announcements' && <AnnouncementsSection />}
+            {activeSection === 'welcome-popup' && <WelcomePopupSection />}
             {activeSection === 'explore' && <ExploreAdminSection />}
             {activeSection === 'users' && <UsersSection />}
             {activeSection === 'instructions' && <InstructionsSection />}
@@ -265,7 +281,7 @@ const TasksSection = () => {
                     disabled={index === 0}
                     title="Move up"
                   >
-                    ▲
+                    <span className="material-symbols-outlined">keyboard_arrow_up</span>
                   </button>
                   <span className="admin-task-number">{index + 1}</span>
                   <button
@@ -274,7 +290,7 @@ const TasksSection = () => {
                     disabled={index === tasks.length - 1}
                     title="Move down"
                   >
-                    ▼
+                    <span className="material-symbols-outlined">keyboard_arrow_down</span>
                   </button>
                 </div>
 
@@ -301,7 +317,8 @@ const TasksSection = () => {
                     onClick={() => toggleHighlight(index)}
                     title={isTaskHighlighted(task) ? 'Remove highlight' : 'Mark as important'}
                   >
-                    {isTaskHighlighted(task) ? '★ Highlighted' : '☆ Highlight'}
+                    <span className="material-symbols-outlined">{isTaskHighlighted(task) ? 'star' : 'star_outline'}</span>
+                    {isTaskHighlighted(task) ? 'Highlighted' : 'Highlight'}
                   </button>
                 </div>
 
@@ -310,7 +327,7 @@ const TasksSection = () => {
                   onClick={() => deleteTask(index)}
                   title="Delete task"
                 >
-                  🗑️
+                  <span className="material-symbols-outlined">delete</span>
                 </button>
               </div>
             ))}
@@ -624,7 +641,10 @@ const DowntimeSection = () => {
 /* BREAKFAST TIMES                                                    */
 /* ------------------------------------------------------------------ */
 const BreakfastSection = () => {
-  const [times, setTimes] = useState({ start: '07:00', end: '11:00' });
+  const [schedule, setSchedule] = useState({
+    weekday: { ...DEFAULT_WEEKDAY_TIMES },
+    weekend: { ...DEFAULT_WEEKEND_TIMES },
+  });
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState(null);
 
@@ -634,30 +654,38 @@ const BreakfastSection = () => {
       setLoading(true);
       try {
         const saved = await getBreakfastTimes();
-        if (!cancelled) setTimes(saved);
+        if (!cancelled) setSchedule(saved);
       } catch (error) {
         console.error('Error loading breakfast times:', error);
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
+
+  const updateSlot = (day, field, value) => {
+    setSchedule((prev) => ({
+      ...prev,
+      [day]: { ...prev[day], [field]: value },
+    }));
+  };
 
   const save = async () => {
     setStatus('saving');
-    const startValid = validateUserInput(times.start, 'time');
-    const endValid = validateUserInput(times.end, 'time');
-    if (!startValid.valid || !endValid.valid) {
-      setStatus('error');
-      alert('Please enter valid breakfast times (HH:MM).');
-      setTimeout(() => setStatus(null), 2000);
-      return;
+    const slots = [
+      schedule.weekday.start, schedule.weekday.end,
+      schedule.weekend.start, schedule.weekend.end,
+    ];
+    for (const t of slots) {
+      if (!validateUserInput(t, 'time').valid) {
+        setStatus('error');
+        setTimeout(() => setStatus(null), 2000);
+        return;
+      }
     }
     try {
-      await saveBreakfastTimesToDB(times);
+      await saveBreakfastTimesToDB(schedule);
       setStatus('saved');
       setTimeout(() => setStatus(null), 2000);
     } catch (error) {
@@ -672,7 +700,10 @@ const BreakfastSection = () => {
       <div className="admin-section-head">
         <div>
           <h2>Breakfast Times</h2>
-          <p>Set the breakfast service start and end time shown to all staff.</p>
+          <p>
+            Set weekday and weekend breakfast hours. The correct schedule is selected automatically
+            based on the current Danish day (Europe/Copenhagen).
+          </p>
         </div>
         <SaveStatus status={status} />
       </div>
@@ -683,21 +714,39 @@ const BreakfastSection = () => {
         <>
           <div className="admin-time-grid">
             <div className="admin-time-item">
-              <label>Start</label>
+              <label>Weekday start (Mon–Fri)</label>
               <input
                 className="admin-input"
                 type="time"
-                value={times.start}
-                onChange={(e) => setTimes((prev) => ({ ...prev, start: e.target.value }))}
+                value={schedule.weekday.start}
+                onChange={(e) => updateSlot('weekday', 'start', e.target.value)}
               />
             </div>
             <div className="admin-time-item">
-              <label>End</label>
+              <label>Weekday end (Mon–Fri)</label>
               <input
                 className="admin-input"
                 type="time"
-                value={times.end}
-                onChange={(e) => setTimes((prev) => ({ ...prev, end: e.target.value }))}
+                value={schedule.weekday.end}
+                onChange={(e) => updateSlot('weekday', 'end', e.target.value)}
+              />
+            </div>
+            <div className="admin-time-item">
+              <label>Weekend start (Sat–Sun)</label>
+              <input
+                className="admin-input"
+                type="time"
+                value={schedule.weekend.start}
+                onChange={(e) => updateSlot('weekend', 'start', e.target.value)}
+              />
+            </div>
+            <div className="admin-time-item">
+              <label>Weekend end (Sat–Sun)</label>
+              <input
+                className="admin-input"
+                type="time"
+                value={schedule.weekend.end}
+                onChange={(e) => updateSlot('weekend', 'end', e.target.value)}
               />
             </div>
           </div>
@@ -893,7 +942,9 @@ const PricingSection = () => {
       ) : (
         <>
           <div className="admin-pricing-group">
-            <h3 className="admin-pricing-group-title">🚴 Bike Rental</h3>
+            <h3 className="admin-pricing-group-title">
+              <span className="material-symbols-outlined">pedal_bike</span> Bike Rental
+            </h3>
             <div className="admin-time-grid">
               {BIKE_PRICING_FIELDS.map((field) => (
                 <div className="admin-time-item" key={field.key}>
@@ -915,7 +966,9 @@ const PricingSection = () => {
 
           <div className="admin-pricing-group">
             <div className="admin-pricing-group-head">
-              <h3 className="admin-pricing-group-title">🍳 Breakfast Pricing</h3>
+              <h3 className="admin-pricing-group-title">
+                <span className="material-symbols-outlined">free_breakfast</span> Breakfast Pricing
+              </h3>
               <button type="button" className="admin-btn admin-btn-primary" onClick={addBreakfastItem}>
                 + Add rate
               </button>
@@ -935,7 +988,7 @@ const PricingSection = () => {
                       disabled={index === 0}
                       title="Move up"
                     >
-                      ▲
+                      <span className="material-symbols-outlined">keyboard_arrow_up</span>
                     </button>
                     <span className="admin-task-number">{index + 1}</span>
                     <button
@@ -945,7 +998,7 @@ const PricingSection = () => {
                       disabled={index === sortedBreakfastItems.length - 1}
                       title="Move down"
                     >
-                      ▼
+                      <span className="material-symbols-outlined">keyboard_arrow_down</span>
                     </button>
                   </div>
 
@@ -1001,7 +1054,7 @@ const PricingSection = () => {
                       onClick={() => updateBreakfastItem(item.id, { hidden: !item.hidden })}
                       title={item.hidden ? 'Show in sidebar' : 'Hide from sidebar'}
                     >
-                      {item.hidden ? '👁‍🗨' : '👁'}
+                      <span className="material-symbols-outlined">{item.hidden ? 'visibility_off' : 'visibility'}</span>
                     </button>
                     <button
                       type="button"
@@ -1009,7 +1062,7 @@ const PricingSection = () => {
                       onClick={() => removeBreakfastItem(item.id)}
                       title="Remove rate"
                     >
-                      🗑️
+                      <span className="material-symbols-outlined">delete</span>
                     </button>
                   </div>
                 </div>

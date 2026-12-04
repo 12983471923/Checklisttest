@@ -16,12 +16,21 @@ import {
   subscribeToWakeUpCalls,
   saveBreakfastTimes as saveBreakfastTimesToDB,
   getBreakfastTimes,
-  subscribeToBreakfastTimes,
+  subscribeToBreakfastSchedule,
+  getActiveTimesFromSchedule,
+  updateActiveBreakfastTimes,
+  DEFAULT_WEEKDAY_TIMES,
   subscribeToPricingInfo,
   DEFAULT_PRICING,
 } from "./firebase/database";
 import { signOutUser } from "./firebase/auth";
 import { isAdminEmail } from "./config/admin";
+import { useAppTheme } from "./hooks/useAppTheme";
+import { useAnnouncements } from "./hooks/useAnnouncements";
+import AnnouncementOverlay from "./components/announcement/AnnouncementOverlay";
+import AnnouncementBell from "./components/announcement/AnnouncementBell";
+import ChristmasDecorations from "./components/christmas/ChristmasDecorations";
+import "./components/announcement/announcement.css";
 import AuthLoginForm from "./components/AuthLoginForm";
 import HskLoginForm from "./components/hsk/HskLoginForm";
 import HskDashboard from "./components/hsk/HskDashboard";
@@ -30,6 +39,8 @@ import AdminPanel from "./components/AdminPanel";
 import WeatherWidget from "./components/WeatherWidget";
 import FloatingMapButton from "./components/FloatingMapButton";
 import ThemeToggle from "./components/ThemeToggle";
+import WelcomePopupDisplay from "./components/WelcomePopupDisplay";
+import { useWelcomePopup } from "./hooks/useWelcomePopup";
 import 'leaflet/dist/leaflet.css';
 import "./App.css";
 import "./frotask-shell.css";
@@ -164,6 +175,18 @@ function ChecklistApp({ userProfile, currentUser }) {
   const displayName = userProfile?.displayName || currentUser?.displayName || currentUser?.email || "Authenticated user";
   // Admin requires BOTH the hardcoded admin email AND the Firestore role.
   const isAdmin = isAdminEmail(currentUser?.email) && userProfile?.role === "admin";
+  const role = userProfile?.role ?? userProfile?.Role ?? 'staff';
+
+  // Apply admin-published theme overrides globally via CSS injection.
+  useAppTheme();
+
+  // Welcome popup — config-driven from Firestore (appTheme/welcomePopup).
+  const { config: wpConfig, shouldShow: wpShouldShow, dismiss: wpDismiss } = useWelcomePopup();
+
+  // Announcement state — shared between overlay and bell.
+  const { toShow: annToShow, bellAnnouncements, dismiss: annDismiss, acknowledge: annAck, reopen: annReopen } =
+    useAnnouncements(currentUser, role, isAdmin);
+
   const { isReceptionWidgetVisible, hotelInfo } = useDashboardConfig();
   const [showAdmin, setShowAdmin] = useState(false);
   const isMobile = useIsMobile();
@@ -185,20 +208,22 @@ function ChecklistApp({ userProfile, currentUser }) {
   const [showHandoverFullscreen, setShowHandoverFullscreen] = useState(false);
   const [handoverDate, setHandoverDate] = useState(new Date().toISOString().split('T')[0]);
   const [handoverNotes, setHandoverNotes] = useState("");
+  const [handoverSaving, setHandoverSaving] = useState(false);
   const [savedHandovers, setSavedHandovers] = useState({});
   const [wakeUpCalls, setWakeUpCalls] = useState([]);
   const [showWakeUpModal, setShowWakeUpModal] = useState(false);
   const [showWakeUpFullscreen, setShowWakeUpFullscreen] = useState(false);
+  const [wakeupFilter, setWakeupFilter] = useState('all');
   const [newWakeUpCall, setNewWakeUpCall] = useState({
     roomNumber: '',
     time: '',
     notes: '',
     date: new Date().toISOString().split('T')[0]
   });
-  const [breakfastTimes, setBreakfastTimes] = useState({ start: '07:00', end: '11:00' });
+  const [breakfastSchedule, setBreakfastSchedule] = useState({ weekday: DEFAULT_WEEKDAY_TIMES, weekend: { start: '07:00', end: '11:00' } });
+  const [breakfastTimes, setBreakfastTimes] = useState({ ...DEFAULT_WEEKDAY_TIMES });
   const [pricingInfo, setPricingInfo] = useState({ ...DEFAULT_PRICING });
   const [showBreakfastModal, setShowBreakfastModal] = useState(false);
-  const [showWelcomeModal, setShowWelcomeModal] = useState(false);
   const [showCelebrationModal, setShowCelebrationModal] = useState(false);
   const [lastCompletedShift, setLastCompletedShift] = useState('');
 
@@ -220,7 +245,10 @@ function ChecklistApp({ userProfile, currentUser }) {
   useEffect(() => {
     const unsubscribeHandovers = subscribeToHandoverNotes(setSavedHandovers);
     const unsubscribeWakeUpCalls = subscribeToWakeUpCalls(setWakeUpCalls);
-    const unsubscribeBreakfastTimes = subscribeToBreakfastTimes(setBreakfastTimes);
+    const unsubscribeBreakfastTimes = subscribeToBreakfastSchedule((schedule) => {
+      setBreakfastSchedule(schedule);
+      setBreakfastTimes(getActiveTimesFromSchedule(schedule));
+    });
     const unsubscribePricingInfo = subscribeToPricingInfo(setPricingInfo);
 
     // Load handover notes for current date
@@ -233,6 +261,14 @@ function ChecklistApp({ userProfile, currentUser }) {
       unsubscribePricingInfo();
     };
   }, []);
+
+  // Re-derive active breakfast times when the Copenhagen date rolls over (checked every minute).
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setBreakfastTimes(getActiveTimesFromSchedule(breakfastSchedule));
+    }, 60 * 1000);
+    return () => clearInterval(interval);
+  }, [breakfastSchedule]);
 
   // Load handover notes when date changes
   useEffect(() => {
@@ -341,6 +377,7 @@ function ChecklistApp({ userProfile, currentUser }) {
       { id: 'times', icon: 'schedule', label: 'Times', widget: 'hotel-times' },
       { id: 'wake-up', icon: 'alarm_on', label: 'Wake-Up', widget: 'wakeup' },
       { id: 'handover', icon: 'history_edu', label: 'Handover Log', widgets: ['handover-daily', 'team-handovers'] },
+      { id: 'shift-report', icon: 'assignment', label: 'Shift Report', always: true },
     ];
     return items.filter((item) => {
       if (item.always) return true;
@@ -359,7 +396,6 @@ function ChecklistApp({ userProfile, currentUser }) {
     }
     setInitials(validation.value);
     setInitialsSubmitted(true);
-    setShowWelcomeModal(true);
   };
 
   // Progress calculation - memoized for performance
@@ -419,6 +455,7 @@ function ChecklistApp({ userProfile, currentUser }) {
   }, []);
 
   const saveHandoverNotes = useCallback(async () => {
+    setHandoverSaving(true);
     try {
       const validation = validateUserInput(handoverNotes, 'longText');
       const safeNotes = validation.valid ? validation.value : handoverNotes.substring(0, 10000);
@@ -427,6 +464,8 @@ function ChecklistApp({ userProfile, currentUser }) {
     } catch (error) {
       console.error('Error saving handover notes:', error);
       alert('Failed to save handover notes. Please try again.');
+    } finally {
+      setHandoverSaving(false);
     }
   }, [handoverDate, handoverNotes]);
 
@@ -524,22 +563,25 @@ function ChecklistApp({ userProfile, currentUser }) {
   // Breakfast time functions
   const saveBreakfastTimes = useCallback(async () => {
     try {
-      await saveBreakfastTimesToDB(breakfastTimes);
+      // Update only today's slot (weekday or weekend); preserve the other.
+      const updatedSchedule = updateActiveBreakfastTimes(breakfastSchedule, breakfastTimes);
+      await saveBreakfastTimesToDB(updatedSchedule);
       setShowBreakfastModal(false);
     } catch (error) {
       console.error('Error saving breakfast times:', error);
       alert('Failed to save breakfast times. Please try again.');
     }
-  }, [breakfastTimes]);
+  }, [breakfastSchedule, breakfastTimes]);
 
   const cancelBreakfastEdit = useCallback(async () => {
     try {
-      const savedTimes = await getBreakfastTimes();
-      setBreakfastTimes(savedTimes);
+      const schedule = await getBreakfastTimes();
+      setBreakfastSchedule(schedule);
+      setBreakfastTimes(getActiveTimesFromSchedule(schedule));
       setShowBreakfastModal(false);
     } catch (error) {
       console.error('Error getting breakfast times:', error);
-      setBreakfastTimes({ start: '07:00', end: '11:00' });
+      setBreakfastTimes({ ...DEFAULT_WEEKDAY_TIMES });
       setShowBreakfastModal(false);
     }
   }, []);
@@ -711,6 +753,7 @@ function ChecklistApp({ userProfile, currentUser }) {
 
     return (
     <div className="frotask-app">
+      <ChristmasDecorations />
       <aside className={`app-nav-sidebar ${mobileNavOpen ? 'is-open' : ''}`}>
         <div className="app-nav-brand">
           <div className="app-nav-brand-row">
@@ -719,7 +762,6 @@ function ChecklistApp({ userProfile, currentUser }) {
             </div>
             <h1 className="app-nav-title">FROTASK</h1>
           </div>
-          <p className="app-nav-subtitle">Management Portal</p>
         </div>
 
         <nav className="app-nav-list" aria-label="Main navigation">
@@ -790,11 +832,16 @@ function ChecklistApp({ userProfile, currentUser }) {
             <ThemeToggle />
           </div>
           <div className="app-top-bar-header-actions">
+            <AnnouncementBell announcements={bellAnnouncements} onReopen={annReopen} />
             {isAdmin && (
-              <button type="button" className="ft-top-link" onClick={() => setShowAdmin(true)}>Admin</button>
+              <button type="button" className="ft-icon-btn" onClick={() => setShowAdmin(true)} title="Admin panel" aria-label="Admin panel">
+                <span className="material-symbols-outlined">admin_panel_settings</span>
+              </button>
             )}
             {activeView === 'checklist' && (
-              <button type="button" className="ft-top-link" onClick={handleResetAll}>Reset All</button>
+              <button type="button" className="ft-icon-btn" onClick={handleResetAll} title="Reset all tasks" aria-label="Reset all tasks">
+                <span className="material-symbols-outlined">restart_alt</span>
+              </button>
             )}
             <button
               type="button"
@@ -818,13 +865,20 @@ function ChecklistApp({ userProfile, currentUser }) {
           <section className="frotask-checklist-header">
             <div className="frotask-checklist-heading">
               <h3 className="frotask-checklist-title">{shift} Checklist</h3>
-              <div className="frotask-checklist-progress-row">
+              <div className="frotask-progress-stat">
+                <div className="frotask-progress-stat-top">
+                  <div className="frotask-progress-stat-left">
+                    <span className="frotask-progress-stat-pct">{percent}<span className="frotask-progress-stat-sign">%</span></span>
+                    <span className="frotask-progress-stat-count">{tasks.filter((t) => t.completed).length} of {tasks.length} tasks</span>
+                  </div>
+                  <div className="frotask-progress-stat-meta">
+                    <strong>{displayName}</strong>
+                    <span>{new Date().toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                  </div>
+                </div>
                 <div className="frotask-checklist-progress-track">
                   <div className="frotask-checklist-progress-fill" style={{ width: `${percent}%` }} />
                 </div>
-                <span className="frotask-checklist-progress-label">
-                  {percent}% COMPLETE ({tasks.filter((t) => t.completed).length}/{tasks.length} TASKS)
-                </span>
               </div>
               <div className="app-shift-selector frotask-mobile-shift-selector">
                 {Object.keys(checklists).map((shiftName) => (
@@ -896,7 +950,7 @@ function ChecklistApp({ userProfile, currentUser }) {
           {instructions && instructions.trim() && (
             <div className="shift-instructions-card">
               <div className="shift-instructions-title">
-                <span role="img" aria-label="clipboard">📋</span> {shift} Shift Notes
+                <span className="material-symbols-outlined" aria-hidden="true">assignment</span> {shift} Shift Notes
               </div>
               <p className="shift-instructions-text">{instructions}</p>
             </div>
@@ -928,10 +982,16 @@ function ChecklistApp({ userProfile, currentUser }) {
                   </label>
 
                   <div className="frotask-task-main">
-                    <div className={`frotask-task-icon ${isInProgress || isCritical ? 'is-active' : ''}`}>
-                      <span className="material-symbols-outlined">
-                        {isCritical ? 'priority_high' : isInProgress ? 'pending' : 'task_alt'}
-                      </span>
+                    <div
+                      className={`frotask-task-icon ${isInProgress || isCritical ? 'is-active' : ''}`}
+                      onClick={() => { if (!task.completed) toggleTask(task.id); }}
+                      role={task.completed ? undefined : 'button'}
+                      tabIndex={task.completed ? undefined : 0}
+                      onKeyDown={(e) => { if (!task.completed && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleTask(task.id); } }}
+                      aria-label={task.completed ? undefined : `Mark "${task.text}" as complete`}
+                      style={!task.completed ? { cursor: 'pointer' } : undefined}
+                    >
+                      {task.completed && <span className="material-symbols-outlined">task_alt</span>}
                     </div>
                     <div className="frotask-task-content">
                       <div className="frotask-task-title-row">
@@ -974,14 +1034,14 @@ function ChecklistApp({ userProfile, currentUser }) {
                           disabled={task.completed || (isInProgress && !isMine)}
                           title={isInProgress && !isMine ? `${task.inProgressBy} is working on this task` : isMine ? "Stop working on this task" : "Start working on this task"}
                         >
-                          {isMine ? 'Finish Task' : isInProgress ? task.inProgressBy : 'Start Task'}
+                          {isMine ? 'Finish Task' : isInProgress ? task.inProgressBy : 'Work'}
                         </button>
                         <button
                           className="info-btn"
                           onClick={() => setShowInfo(showInfo === task.id ? null : task.id)}
                           aria-label={`${showInfo === task.id ? 'Hide' : 'Show'} information for ${task.text}`}
                         >
-                          i
+                          <span className="material-symbols-outlined">info</span>
                         </button>
                         <button
                           className={task.note ? "edit-note-btn ft-btn-ghost-sm" : "add-note-btn ft-btn-ghost-sm"}
@@ -1058,6 +1118,9 @@ function ChecklistApp({ userProfile, currentUser }) {
             savedHandovers={savedHandovers}
             handoverDate={handoverDate}
             currentUser={currentUser}
+            userProfile={userProfile}
+            shift={shift}
+            initials={initials}
             isAdmin={isAdmin}
             isReceptionWidgetVisible={isReceptionWidgetVisible}
             onBreakfastEdit={() => setShowBreakfastModal(true)}
@@ -1194,30 +1257,44 @@ function ChecklistApp({ userProfile, currentUser }) {
           onClick={() => setShowDowntimeInfo(false)}
         >
           <div
-            className="info-modal-box"
+            className="downtime-modal-box"
             onClick={e => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="downtime-modal-title"
           >
-            <button className="info-modal-close" onClick={() => setShowDowntimeInfo(false)} title="Close">&times;</button>
-            <h3>📊 Downtime Reports Instructions</h3>
-            <div className="downtime-info-content">
-              <div className="downtime-info-section">
-                <div className="downtime-info-header">
-                  <span className="downtime-info-icon">🖨️</span>
-                  <h4>Print New Report</h4>
+            <div className="downtime-modal-header">
+              <div className="downtime-modal-title-row">
+                <span className="downtime-modal-title-icon material-symbols-outlined" aria-hidden="true">print</span>
+                <h3 className="downtime-modal-title" id="downtime-modal-title">Downtime Reports</h3>
+              </div>
+              <button className="downtime-modal-close" onClick={() => setShowDowntimeInfo(false)} aria-label="Close instructions">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <div className="downtime-modal-body">
+
+              <div className="downtime-modal-step">
+                <div className="downtime-step-header">
+                  <span className="downtime-step-number" aria-hidden="true">1</span>
+                  <span className="downtime-step-icon material-symbols-outlined" aria-hidden="true">print</span>
+                  <h4 className="downtime-step-title">Print New Report</h4>
                 </div>
-                <ol className="downtime-info-steps">
+                <ol className="downtime-step-list">
                   <li>Open <strong>Cloud Opera</strong> system</li>
                   <li>Navigate to <strong>Reports</strong> → <strong>Shift reports</strong></li>
                   <li>Print the <strong>downtime</strong> from there</li>
                 </ol>
               </div>
 
-              <div className="downtime-info-section">
-                <div className="downtime-info-header">
-                  <span className="downtime-info-icon">📁</span>
-                  <h4>File the Report</h4>
+              <div className="downtime-modal-step">
+                <div className="downtime-step-header">
+                  <span className="downtime-step-number" aria-hidden="true">2</span>
+                  <span className="downtime-step-icon material-symbols-outlined" aria-hidden="true">folder_open</span>
+                  <h4 className="downtime-step-title">File the Report</h4>
                 </div>
-                <ol className="downtime-info-steps">
+                <ol className="downtime-step-list">
                   <li>Locate the <strong>downtime report cabinet</strong></li>
                   <li>Remove the <strong>old downtime report</strong></li>
                   <li>Replace with the <strong>newly printed report</strong></li>
@@ -1225,18 +1302,19 @@ function ChecklistApp({ userProfile, currentUser }) {
                 </ol>
               </div>
 
-              <div className="downtime-info-section downtime-info-important">
-                <div className="downtime-info-header">
-                  <span className="downtime-info-icon">⚠️</span>
+              <div className="downtime-modal-notes">
+                <div className="downtime-notes-header">
+                  <span className="material-symbols-outlined" aria-hidden="true">warning</span>
                   <h4>Important Notes</h4>
                 </div>
-                <ul className="downtime-info-points">
+                <ul className="downtime-notes-list">
                   <li><strong>Critical for emergencies:</strong> These reports provide essential system status information</li>
                   <li><strong>Required frequency:</strong> Must be printed every 3 hours during shift</li>
                   <li><strong>Tracking:</strong> Use the checkboxes above to track each 3-hour period</li>
                   <li><strong>Compliance:</strong> Essential for audit and regulatory requirements</li>
                 </ul>
               </div>
+
             </div>
           </div>
         </div>
@@ -1253,9 +1331,17 @@ function ChecklistApp({ userProfile, currentUser }) {
             onClick={e => e.stopPropagation()}
           >
             <div className="handover-modal-header">
-              <h2>📝 Daily Handover Management</h2>
+              <div className="handover-modal-title">
+                <div className="handover-modal-title-icon">
+                  <span className="material-symbols-outlined">assignment</span>
+                </div>
+                <div>
+                  <h2>Daily Handover</h2>
+                  <p>Shift notes and operations log</p>
+                </div>
+              </div>
               <button className="handover-modal-close" onClick={() => setShowHandoverModal(false)} title="Close">
-                &times;
+                <span className="material-symbols-outlined">close</span>
               </button>
             </div>
 
@@ -1271,45 +1357,46 @@ function ChecklistApp({ userProfile, currentUser }) {
                     className="handover-main-date-input"
                   />
                   <div className="handover-date-display">
-                    {new Date(handoverDate).toLocaleDateString('en-GB', { 
-                      weekday: 'long', 
-                      year: 'numeric', 
-                      month: 'long', 
-                      day: 'numeric' 
-                    })}
+                    <div className="handover-date-display-day">
+                      {new Date(handoverDate).toLocaleDateString('en-GB', { weekday: 'long' })}
+                    </div>
+                    <div className="handover-date-display-full">
+                      {new Date(handoverDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    </div>
                   </div>
                 </div>
 
                 <div className="handover-quick-nav">
                   <h4>Quick Navigation</h4>
-                  <div className="handover-nav-buttons">
-                    <button
-                      className="handover-nav-btn"
-                      onClick={() => {
-                        const yesterday = new Date();
-                        yesterday.setDate(yesterday.getDate() - 1);
-                        handleDateChange(yesterday.toISOString().split('T')[0]);
-                      }}
-                    >
-                      ← Yesterday
-                    </button>
-                    <button
-                      className="handover-nav-btn"
-                      onClick={() => handleDateChange(new Date().toISOString().split('T')[0])}
-                    >
-                      Today
-                    </button>
-                    <button
-                      className="handover-nav-btn"
-                      onClick={() => {
-                        const tomorrow = new Date();
-                        tomorrow.setDate(tomorrow.getDate() + 1);
-                        handleDateChange(tomorrow.toISOString().split('T')[0]);
-                      }}
-                    >
-                      Tomorrow →
-                    </button>
-                  </div>
+                  {(() => {
+                    const today = new Date().toISOString().split('T')[0];
+                    const yd = new Date(); yd.setDate(yd.getDate() - 1);
+                    const yest = yd.toISOString().split('T')[0];
+                    const td = new Date(); td.setDate(td.getDate() + 1);
+                    const tmrw = td.toISOString().split('T')[0];
+                    return (
+                      <div className="handover-nav-buttons">
+                        <button
+                          className={`handover-nav-btn${handoverDate === yest ? ' is-active' : ''}`}
+                          onClick={() => handleDateChange(yest)}
+                        >
+                          ← Yesterday
+                        </button>
+                        <button
+                          className={`handover-nav-btn${handoverDate === today ? ' is-active' : ''}`}
+                          onClick={() => handleDateChange(today)}
+                        >
+                          Today
+                        </button>
+                        <button
+                          className={`handover-nav-btn${handoverDate === tmrw ? ' is-active' : ''}`}
+                          onClick={() => handleDateChange(tmrw)}
+                        >
+                          Tomorrow →
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="handover-history">
@@ -1345,7 +1432,7 @@ function ChecklistApp({ userProfile, currentUser }) {
                             }}
                             title={`Delete notes for ${new Date(date).toLocaleDateString('en-GB')}`}
                           >
-                            🗑️
+                            <span className="material-symbols-outlined">delete</span>
                           </button>
                         </div>
                       ))}
@@ -1376,13 +1463,15 @@ function ChecklistApp({ userProfile, currentUser }) {
                         className="handover-bulk-delete-btn"
                         onClick={deleteAllHandoverNotes}
                       >
-                        🗑️ Delete All Notes
+                        <span className="material-symbols-outlined">delete_forever</span>
+                        Delete All Notes
                       </button>
                       <button
                         className="handover-bulk-delete-old-btn"
                         onClick={deleteOldHandoverNotes}
                       >
-                        🧹 Delete Old Notes (7+ days)
+                        <span className="material-symbols-outlined">auto_delete</span>
+                        Remove Old Notes (7+ days)
                       </button>
                     </div>
                   )}
@@ -1392,70 +1481,73 @@ function ChecklistApp({ userProfile, currentUser }) {
               {/* Right side - Notes editing */}
               <div className="handover-editor">
                 <div className="handover-editor-header">
-                  <h3>
-                    {savedHandovers[handoverDate] ? '📝 Edit Notes' : '➕ Add New Notes'}
-                  </h3>
+                  <div className="handover-editor-title-group">
+                    <h3>
+                      <span className="material-symbols-outlined">
+                        {savedHandovers[handoverDate] ? 'edit_note' : 'add_notes'}
+                      </span>
+                      {savedHandovers[handoverDate] ? 'Edit Notes' : 'New Notes'}
+                    </h3>
+                    <span className="handover-editor-date-label">
+                      {new Date(handoverDate).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+                    </span>
+                  </div>
                   <div className="handover-editor-info">
-                    {savedHandovers[handoverDate] && (
+                    {handoverNotes && (
                       <span className="handover-word-count">
-                        {handoverNotes.split(' ').filter(word => word.length > 0).length} words
+                        {handoverNotes.split(/\s+/).filter(Boolean).length} words
                       </span>
                     )}
                   </div>
+                </div>
+
+                <div className="handover-section-chips">
+                  {[
+                    { label: 'Hotel Ops', icon: 'apartment', text: '\n## Hotel Operations\n' },
+                    { label: 'Guest Requests', icon: 'person', text: '\n## Guest Requests\n' },
+                    { label: 'Room Status', icon: 'meeting_room', text: '\n## Room Status\n' },
+                    { label: 'Maintenance', icon: 'build', text: '\n## Maintenance & Repairs\n' },
+                    { label: 'Staff', icon: 'group', text: '\n## Staff & Schedule\n' },
+                    { label: 'Supplies', icon: 'inventory_2', text: '\n## Supplies & Inventory\n' },
+                    { label: 'Other', icon: 'info', text: '\n## Other Notes\n' },
+                  ].map(chip => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      className="handover-section-chip"
+                      onClick={() => setHandoverNotes(prev => prev + chip.text)}
+                    >
+                      <span className="material-symbols-outlined">{chip.icon}</span>
+                      {chip.label}
+                    </button>
+                  ))}
                 </div>
 
                 <textarea
                   className="handover-main-textarea"
                   value={handoverNotes}
                   onChange={e => setHandoverNotes(e.target.value)}
-                  placeholder={`What happened on ${new Date(handoverDate).toLocaleDateString('en-GB')}?
-
-🏨 Hotel Operations:
-• Guest requests and special needs
-• Room status updates
-• Equipment issues
-
-🔧 Maintenance & Repairs:
-• Broken or malfunctioning equipment
-• Scheduled maintenance
-• Repair requests
-
-👥 Staff & Schedule:
-• Staff schedule changes
-• Important announcements
-• Training or meetings
-
-📦 Supplies & Inventory:
-• Low stock items
-• Supply deliveries
-• Restocking needs
-
-⚠️ Incidents & Issues:
-• Guest complaints
-• Safety incidents
-• System problems
-
-📋 Next Shift Notes:
-• Urgent tasks for next shift
-• Follow-up required
-• Special instructions`}
+                  placeholder={`Notes for ${new Date(handoverDate).toLocaleDateString('en-GB', { weekday: 'long', month: 'short', day: 'numeric' })}…\n\nUse the section chips above to structure your notes, or write freely.`}
                   rows={20}
                   autoFocus
                 />
 
                 <div className="handover-editor-actions">
-                  <button className="handover-save-btn" onClick={saveHandoverNotes}>
-                    💾 Save Notes
+                  <button className="handover-save-btn" onClick={saveHandoverNotes} disabled={handoverSaving}>
+                    <span className="material-symbols-outlined">{handoverSaving ? 'hourglass_empty' : 'save'}</span>
+                    {handoverSaving ? 'Saving…' : 'Save Notes'}
                   </button>
                   <button className="handover-cancel-btn" onClick={() => setShowHandoverModal(false)}>
-                    ❌ Cancel
+                    <span className="material-symbols-outlined">close</span>
+                    Cancel
                   </button>
                   {savedHandovers[handoverDate] && (
-                    <button 
+                    <button
                       className="handover-delete-btn"
                       onClick={() => deleteHandoverNotes(handoverDate)}
                     >
-                      🗑️ Delete Notes
+                      <span className="material-symbols-outlined">delete</span>
+                      Delete Notes
                     </button>
                   )}
                 </div>
@@ -1561,7 +1653,10 @@ function ChecklistApp({ userProfile, currentUser }) {
             onClick={e => e.stopPropagation()}
           >
             <div className="wakeup-fullscreen-header">
-              <h2>☎️ All Wake-Up Calls</h2>
+              <div className="wu-title-group">
+                <span className="material-symbols-outlined wu-title-icon">alarm</span>
+                <h2>All Wake-Up Calls</h2>
+              </div>
               <div className="wakeup-fullscreen-actions">
                 <button
                   className="wakeup-add-btn"
@@ -1570,158 +1665,202 @@ function ChecklistApp({ userProfile, currentUser }) {
                     setShowWakeUpModal(true);
                   }}
                 >
-                  + Add New
+                  <span className="material-symbols-outlined">add</span>
+                  Add New
                 </button>
-                <button className="wakeup-fullscreen-close" onClick={() => setShowWakeUpFullscreen(false)} title="Close">
-                  &times;
+                <button
+                  className="wakeup-fullscreen-close"
+                  onClick={() => setShowWakeUpFullscreen(false)}
+                  aria-label="Close"
+                >
+                  <span className="material-symbols-outlined">close</span>
                 </button>
               </div>
             </div>
 
             <div className="wakeup-fullscreen-content">
-              <div className="wakeup-fullscreen-stats">
-                <div className="wakeup-fullscreen-stat">
-                  <span className="stat-number">{wakeUpCalls.filter(call => !call.completed && call.date >= new Date().toISOString().split('T')[0]).length}</span>
-                  <span className="stat-label">Pending Calls</span>
+              <div className="wu-stats">
+                <div className="wu-stat">
+                  <span className="material-symbols-outlined wu-stat-icon wu-stat-icon--pending">alarm</span>
+                  <span className="wu-stat-number">{wakeUpCalls.filter(c => !c.completed && c.date >= new Date().toISOString().split('T')[0]).length}</span>
+                  <span className="wu-stat-label">Pending</span>
                 </div>
-                <div className="wakeup-fullscreen-stat">
-                  <span className="stat-number">{wakeUpCalls.filter(call => call.completed).length}</span>
-                  <span className="stat-label">Completed</span>
+                <div className="wu-stat">
+                  <span className="material-symbols-outlined wu-stat-icon wu-stat-icon--done">task_alt</span>
+                  <span className="wu-stat-number">{wakeUpCalls.filter(c => c.completed).length}</span>
+                  <span className="wu-stat-label">Completed</span>
                 </div>
-                <div className="wakeup-fullscreen-stat">
-                  <span className="stat-number">{wakeUpCalls.length}</span>
-                  <span className="stat-label">Total Calls</span>
-                </div>
-              </div>
-
-              <div className="wakeup-fullscreen-filters">
-                <div className="wakeup-filter-tabs">
-                  <button className="wakeup-filter-tab active">All Calls</button>
-                  <button className="wakeup-filter-tab">Today</button>
-                  <button className="wakeup-filter-tab">Pending</button>
-                  <button className="wakeup-filter-tab">Completed</button>
+                <div className="wu-stat">
+                  <span className="material-symbols-outlined wu-stat-icon">phone_callback</span>
+                  <span className="wu-stat-number">{wakeUpCalls.length}</span>
+                  <span className="wu-stat-label">Total</span>
                 </div>
               </div>
 
-              <div className="wakeup-fullscreen-table-container is-mobile-cards">
-                <table className="wakeup-fullscreen-table">
-                  <thead>
-                    <tr>
-                      <th>Room</th>
-                      <th>Date</th>
-                      <th>Time</th>
-                      <th>Notes</th>
-                      <th>Created By</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {wakeUpCalls
-                      .sort((a, b) => {
-                        // Sort by date first, then by time
-                        if (a.date !== b.date) {
-                          return new Date(a.date) - new Date(b.date);
-                        }
-                        return a.time.localeCompare(b.time);
-                      })
-                      .map(call => (
-                        <tr key={call.id} className={call.completed ? 'wakeup-row-completed' : ''}>
-                          <td className="wakeup-room-cell" data-label="Room">
-                            <span className="wakeup-room-number">Room {call.roomNumber}</span>
-                          </td>
-                          <td className="wakeup-date-cell" data-label="Date">
-                            {new Date(call.date).toLocaleDateString('en-GB', { 
-                              weekday: 'short', 
-                              month: 'short', 
-                              day: 'numeric' 
-                            })}
-                            {call.date === new Date().toISOString().split('T')[0] && (
-                              <span className="wakeup-today-badge">Today</span>
-                            )}
-                          </td>
-                          <td className="wakeup-time-cell" data-label="Time">
-                            <span className="wakeup-time-display">{call.time}</span>
-                          </td>
-                          <td className="wakeup-notes-cell" data-label="Notes">
-                            {call.notes ? (
-                              <span className="wakeup-notes-preview" title={call.notes}>
-                                {call.notes.length > 30 ? call.notes.substring(0, 30) + '...' : call.notes}
-                              </span>
-                            ) : (
-                              <span className="wakeup-no-notes">No notes</span>
-                            )}
-                          </td>
-                          <td className="wakeup-created-cell" data-label="Created by">
-                            <span className="wakeup-initials-small">{call.createdBy}</span>
-                          </td>
-                          <td className="wakeup-status-cell" data-label="Status">
-                            {call.completed ? (
-                              <span className="wakeup-status-completed">
-                                ✅ Completed by {call.completedBy}
-                              </span>
-                            ) : (
-                              <span className="wakeup-status-pending">
-                                ⏰ Pending
-                              </span>
-                            )}
-                          </td>
-                          <td className="wakeup-actions-cell" data-label="Actions">
-                            <div className="wakeup-action-buttons">
-                              <button
-                                className={`wakeup-toggle-btn ${call.completed ? 'completed' : 'pending'}`}
-                                onClick={() => toggleWakeUpCallComplete(call.id)}
-                                title={call.completed ? 'Mark as pending' : 'Mark as completed'}
-                              >
-                                {call.completed ? '↩️' : '✅'}
-                              </button>
-                              <button
-                                className="wakeup-delete-btn"
-                                onClick={() => deleteWakeUpCall(call.id)}
-                                title="Delete wake-up call"
-                              >
-                                🗑️
-                              </button>
-                            </div>
-                          </td>
+              <div className="wu-filters">
+                {[
+                  { key: 'all', label: 'All Calls' },
+                  { key: 'today', label: 'Today' },
+                  { key: 'pending', label: 'Pending' },
+                  { key: 'completed', label: 'Completed' },
+                ].map(({ key, label }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`wu-filter-btn${wakeupFilter === key ? ' wu-filter-btn--active' : ''}`}
+                    onClick={() => setWakeupFilter(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="wakeup-fullscreen-table-container">
+                {(() => {
+                  const today = new Date().toISOString().split('T')[0];
+                  const filtered = wakeUpCalls
+                    .filter(call => {
+                      if (wakeupFilter === 'today') return call.date === today;
+                      if (wakeupFilter === 'pending') return !call.completed;
+                      if (wakeupFilter === 'completed') return call.completed;
+                      return true;
+                    })
+                    .sort((a, b) => {
+                      if (a.date !== b.date) return new Date(a.date) - new Date(b.date);
+                      return a.time.localeCompare(b.time);
+                    });
+
+                  if (wakeUpCalls.length === 0) {
+                    return (
+                      <div className="wakeup-fullscreen-empty">
+                        <div className="wu-empty-icon-wrap">
+                          <span className="material-symbols-outlined">alarm</span>
+                        </div>
+                        <h3>No Wake-Up Calls</h3>
+                        <p>Schedule your first wake-up call to get started.</p>
+                        <button
+                          className="wakeup-add-btn"
+                          onClick={() => {
+                            setShowWakeUpFullscreen(false);
+                            setShowWakeUpModal(true);
+                          }}
+                        >
+                          <span className="material-symbols-outlined">add</span>
+                          Add Wake-Up Call
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  if (filtered.length === 0) {
+                    return (
+                      <div className="wakeup-fullscreen-empty">
+                        <div className="wu-empty-icon-wrap">
+                          <span className="material-symbols-outlined">filter_list</span>
+                        </div>
+                        <h3>No results</h3>
+                        <p>No calls match the current filter.</p>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <table className="wakeup-fullscreen-table">
+                      <thead>
+                        <tr>
+                          <th>Room</th>
+                          <th>Date</th>
+                          <th>Time</th>
+                          <th>Notes</th>
+                          <th>By</th>
+                          <th>Status</th>
+                          <th></th>
                         </tr>
-                      ))}
-                  </tbody>
-                </table>
-
-                {wakeUpCalls.length === 0 && (
-                  <div className="wakeup-fullscreen-empty">
-                    <div className="wakeup-empty-icon">☎️</div>
-                    <h3>No Wake-Up Calls</h3>
-                    <p>Create your first wake-up call to get started.</p>
-                    <button
-                      className="wakeup-add-btn"
-                      onClick={() => {
-                        setShowWakeUpFullscreen(false);
-                        setShowWakeUpModal(true);
-                      }}
-                    >
-                      + Add Wake-Up Call
-                    </button>
-                  </div>
-                )}
+                      </thead>
+                      <tbody>
+                        {filtered.map(call => (
+                          <tr key={call.id} className={call.completed ? 'wu-row-done' : ''}>
+                            <td className="wu-room-cell" data-label="Room">
+                              <span className="wu-room-badge">
+                                <span className="material-symbols-outlined">meeting_room</span>
+                                {call.roomNumber}
+                              </span>
+                            </td>
+                            <td className="wu-date-cell" data-label="Date">
+                              <span className="wu-date-text">
+                                {new Date(call.date).toLocaleDateString('en-GB', {
+                                  weekday: 'short', month: 'short', day: 'numeric'
+                                })}
+                              </span>
+                              {call.date === today && <span className="wu-today-badge">Today</span>}
+                            </td>
+                            <td className="wu-time-cell" data-label="Time">
+                              <span className="wu-time-display">{call.time}</span>
+                            </td>
+                            <td className="wu-notes-cell" data-label="Notes">
+                              {call.notes ? (
+                                <span className="wu-notes-text" title={call.notes}>
+                                  {call.notes.length > 30 ? call.notes.substring(0, 30) + '…' : call.notes}
+                                </span>
+                              ) : (
+                                <span className="wu-no-notes">—</span>
+                              )}
+                            </td>
+                            <td className="wu-by-cell" data-label="By">
+                              <span className="wu-initials">{call.createdBy}</span>
+                            </td>
+                            <td className="wu-status-cell" data-label="Status">
+                              {call.completed ? (
+                                <span className="wu-badge wu-badge--done">
+                                  <span className="material-symbols-outlined">task_alt</span>
+                                  Done · {call.completedBy}
+                                </span>
+                              ) : (
+                                <span className="wu-badge wu-badge--pending">
+                                  <span className="material-symbols-outlined">schedule</span>
+                                  Pending
+                                </span>
+                              )}
+                            </td>
+                            <td className="wu-actions-cell" data-label="">
+                              <div className="wu-actions">
+                                <button
+                                  type="button"
+                                  className={`wu-icon-btn ${call.completed ? 'wu-icon-btn--reopen' : 'wu-icon-btn--complete'}`}
+                                  onClick={() => toggleWakeUpCallComplete(call.id)}
+                                  title={call.completed ? 'Mark as pending' : 'Mark as completed'}
+                                >
+                                  <span className="material-symbols-outlined">{call.completed ? 'undo' : 'task_alt'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="wu-icon-btn wu-icon-btn--delete"
+                                  onClick={() => deleteWakeUpCall(call.id)}
+                                  title="Delete"
+                                >
+                                  <span className="material-symbols-outlined">delete</span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  );
+                })()}
               </div>
 
               <div className="wakeup-fullscreen-footer">
                 <div className="wakeup-bulk-actions">
                   {wakeUpCalls.length > 0 && (
                     <>
-                      <button
-                        className="wakeup-bulk-btn"
-                        onClick={completeAllPendingWakeUpCalls}
-                      >
-                        ✅ Complete All Pending
+                      <button className="wu-footer-btn" onClick={completeAllPendingWakeUpCalls}>
+                        <span className="material-symbols-outlined">done_all</span>
+                        Complete All Pending
                       </button>
-                      <button
-                        className="wakeup-bulk-btn wakeup-bulk-clear"
-                        onClick={clearOldWakeUpCalls}
-                      >
-                        🧹 Clear Old Calls
+                      <button className="wu-footer-btn wu-footer-btn--clear" onClick={clearOldWakeUpCalls}>
+                        <span className="material-symbols-outlined">delete_sweep</span>
+                        Clear Old Calls
                       </button>
                     </>
                   )}
@@ -1734,10 +1873,13 @@ function ChecklistApp({ userProfile, currentUser }) {
 
       {/* Handover Fullscreen Modal */}
       {showHandoverFullscreen && (
-        <div className="handover-fullscreen-overlay">
-          <div className="handover-fullscreen-container">
+        <div className="handover-fullscreen-overlay" onClick={() => setShowHandoverFullscreen(false)}>
+          <div className="handover-fullscreen-container" onClick={(e) => e.stopPropagation()}>
             <div className="handover-fullscreen-header">
-              <h2>📝 All Handover Notes</h2>
+              <div className="hn-title-group">
+                <span className="material-symbols-outlined hn-title-icon">history_edu</span>
+                <h2>All Handover Notes</h2>
+              </div>
               <div className="handover-fullscreen-actions">
                 <button
                   className="handover-add-btn"
@@ -1746,45 +1888,57 @@ function ChecklistApp({ userProfile, currentUser }) {
                     setShowHandoverModal(true);
                   }}
                 >
-                  + Add New
+                  <span className="material-symbols-outlined">add</span>
+                  Add New
                 </button>
                 <button
                   className="handover-fullscreen-close"
                   onClick={() => setShowHandoverFullscreen(false)}
+                  aria-label="Close"
                 >
-                  ✕
+                  <span className="material-symbols-outlined">close</span>
                 </button>
               </div>
             </div>
 
             <div className="handover-fullscreen-content">
-              <div className="handover-fullscreen-stats">
-                <div className="handover-fullscreen-stat">
-                  <span className="stat-number">{Object.keys(savedHandovers).length}</span>
-                  <span className="stat-label">Total Days</span>
+              <div className="hn-stats">
+                <div className="hn-stat">
+                  <span className="material-symbols-outlined hn-stat-icon">calendar_month</span>
+                  <span className="hn-stat-number">{Object.keys(savedHandovers).length}</span>
+                  <span className="hn-stat-label">Total Days</span>
                 </div>
-                <div className="handover-fullscreen-stat">
-                  <span className="stat-number">
+                <div className="hn-stat">
+                  <span className="material-symbols-outlined hn-stat-icon">notes</span>
+                  <span className="hn-stat-number">
                     {Object.values(savedHandovers).reduce((total, notes) => total + notes.split(' ').length, 0)}
                   </span>
-                  <span className="stat-label">Total Words</span>
+                  <span className="hn-stat-label">Total Words</span>
                 </div>
-                <div className="handover-fullscreen-stat">
-                  <span className="stat-number">
-                    {Object.keys(savedHandovers).filter(date => 
-                      new Date(date).toDateString() === new Date().toDateString()
-                    ).length > 0 ? '✅' : '❌'}
+                <div className="hn-stat">
+                  <span className={`material-symbols-outlined hn-stat-icon${
+                    Object.keys(savedHandovers).some(d => new Date(d).toDateString() === new Date().toDateString())
+                      ? ' hn-stat-icon--success' : ' hn-stat-icon--muted'
+                  }`}>
+                    {Object.keys(savedHandovers).some(d => new Date(d).toDateString() === new Date().toDateString())
+                      ? 'task_alt' : 'pending'}
                   </span>
-                  <span className="stat-label">Today's Notes</span>
+                  <span className="hn-stat-number">
+                    {Object.keys(savedHandovers).some(d => new Date(d).toDateString() === new Date().toDateString())
+                      ? '✓' : '—'}
+                  </span>
+                  <span className="hn-stat-label">Today's Notes</span>
                 </div>
               </div>
 
-              <div className="handover-fullscreen-table-container is-mobile-cards">
+              <div className="handover-fullscreen-table-container">
                 {Object.keys(savedHandovers).length === 0 ? (
                   <div className="handover-fullscreen-empty">
-                    <div className="handover-empty-icon">📝</div>
+                    <div className="hn-empty-icon-wrap">
+                      <span className="material-symbols-outlined">history_edu</span>
+                    </div>
                     <h3>No Handover Notes Yet</h3>
-                    <p>Click "Add New" to create your first handover note.</p>
+                    <p>Start documenting shift handovers to keep your team informed.</p>
                     <button
                       className="handover-add-btn"
                       onClick={() => {
@@ -1792,74 +1946,62 @@ function ChecklistApp({ userProfile, currentUser }) {
                         setShowHandoverModal(true);
                       }}
                     >
-                      + Add First Note
+                      <span className="material-symbols-outlined">add</span>
+                      Add First Note
                     </button>
                   </div>
                 ) : (
-                  <table className="handover-fullscreen-table">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Day</th>
-                        <th>Preview</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {Object.entries(savedHandovers)
-                        .sort(([dateA], [dateB]) => new Date(dateB) - new Date(dateA))
-                        .map(([date, notes]) => {
-                          const dateObj = new Date(date);
-                          const isToday = dateObj.toDateString() === new Date().toDateString();
-                          const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
-                          
-                          return (
-                            <tr key={date} className={isToday ? 'handover-row-today' : ''}>
-                              <td className="handover-date-cell">
-                                <span className="handover-date-display">
-                                  {dateObj.toLocaleDateString('en-US', { 
-                                    month: 'short', 
+                  <div className="hn-list">
+                    {Object.entries(savedHandovers)
+                      .sort(([dateA], [dateB]) => new Date(dateB) - new Date(dateA))
+                      .map(([date, notes]) => {
+                        const dateObj = new Date(date);
+                        const isToday = dateObj.toDateString() === new Date().toDateString();
+                        const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
+                        return (
+                          <article key={date} className={`hn-card${isToday ? ' hn-card--today' : ''}`}>
+                            <div className="hn-card-head">
+                              <div className="hn-card-date-group">
+                                <span className="hn-date-pill">
+                                  {dateObj.toLocaleDateString('en-US', {
+                                    month: 'short',
                                     day: 'numeric',
                                     year: 'numeric'
                                   })}
                                 </span>
-                                {isToday && <span className="handover-today-badge">Today</span>}
-                              </td>
-                              <td className="handover-day-cell">
-                                <span className="handover-day-name">{dayName}</span>
-                              </td>
-                              <td className="handover-notes-cell">
-                                <div className="handover-notes-preview">
-                                  {notes.length > 100 ? `${notes.substring(0, 100)}...` : notes}
-                                </div>
-                              </td>
-                              <td className="handover-actions-cell">
-                                <div className="handover-action-buttons">
-                                  <button
-                                    className="handover-edit-btn"
-                                    onClick={() => {
-                                      setHandoverDate(date);
-                                      setShowHandoverFullscreen(false);
-                                      setShowHandoverModal(true);
-                                    }}
-                                    title="Edit"
-                                  >
-                                    ✏️
-                                  </button>
-                                  <button
-                                    className="handover-delete-small-btn"
-                                    onClick={() => deleteHandoverNotes(date)}
-                                    title="Delete"
-                                  >
-                                    🗑️
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
+                                {isToday && <span className="hn-today-badge">Today</span>}
+                                <span className="hn-day-name">{dayName}</span>
+                              </div>
+                              <div className="hn-card-actions">
+                                <button
+                                  type="button"
+                                  className="hn-icon-btn hn-edit-btn"
+                                  onClick={() => {
+                                    setHandoverDate(date);
+                                    setShowHandoverFullscreen(false);
+                                    setShowHandoverModal(true);
+                                  }}
+                                  title="Edit note"
+                                >
+                                  <span className="material-symbols-outlined">edit</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="hn-icon-btn hn-delete-btn"
+                                  onClick={() => deleteHandoverNotes(date)}
+                                  title="Delete note"
+                                >
+                                  <span className="material-symbols-outlined">delete</span>
+                                </button>
+                              </div>
+                            </div>
+                            <p className="hn-note-text">
+                              {notes.length > 150 ? `${notes.substring(0, 150)}…` : notes}
+                            </p>
+                          </article>
+                        );
+                      })}
+                  </div>
                 )}
               </div>
             </div>
@@ -1875,7 +2017,7 @@ function ChecklistApp({ userProfile, currentUser }) {
                           .sort(([dateA], [dateB]) => new Date(dateB) - new Date(dateA))
                           .map(([date, notes]) => {
                             const dateObj = new Date(date);
-                            const formattedDate = dateObj.toLocaleDateString('en-US', { 
+                            const formattedDate = dateObj.toLocaleDateString('en-US', {
                               weekday: 'long',
                               year: 'numeric',
                               month: 'long',
@@ -1883,7 +2025,6 @@ function ChecklistApp({ userProfile, currentUser }) {
                             });
                             return `${formattedDate}\n${'='.repeat(formattedDate.length)}\n${notes}\n\n`;
                           }).join('');
-                        
                         const blob = new Blob([handoverText], { type: 'text/plain' });
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement('a');
@@ -1895,13 +2036,15 @@ function ChecklistApp({ userProfile, currentUser }) {
                         URL.revokeObjectURL(url);
                       }}
                     >
-                      📄 Export All
+                      <span className="material-symbols-outlined">download</span>
+                      Export All
                     </button>
                     <button
                       className="handover-bulk-delete-btn"
                       onClick={deleteAllHandoverNotes}
                     >
-                      🗑️ Clear All
+                      <span className="material-symbols-outlined">delete_sweep</span>
+                      Clear All
                     </button>
                   </>
                 )}
@@ -2039,49 +2182,21 @@ function ChecklistApp({ userProfile, currentUser }) {
         </div>
       )}
 
-      {/* Welcome Modal for Test Week */}
-      {showWelcomeModal && (
-        <div className="info-modal-overlay" onClick={() => setShowWelcomeModal(false)}>
-          <div className="welcome-modal-box" onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ textAlign: 'center', marginBottom: '20px', color: '#2c3e50' }}>
-              🎉 Welcome to the Digital Checklist System!
-            </h3>
-            <div className="welcome-modal-content">
-              <p style={{ textAlign: 'center', lineHeight: '1.6', marginBottom: '20px' }}>
-                Welcome to the new digital way of doing checklists. 
-              </p>
-              <p style={{ textAlign: 'center', lineHeight: '1.6', marginBottom: '20px' }}>
-                This is the <strong>test week</strong> - I am evaluating how well this system works for our daily operations.
-              </p>
-              <p style={{ textAlign: 'center', lineHeight: '1.6', marginBottom: '20px' }}>
-                If you find any bugs, errors, or have suggestions for improvement, please contact <strong>Ayush</strong>.
-              </p>
-              <p style={{ textAlign: 'center', lineHeight: '1.6', fontSize: '0.9rem', color: '#7f8c8d' }}>
-                Your feedback will help make this system even better! 🚀
-              </p>
-            </div>
-            <div style={{ textAlign: 'center', marginTop: '20px' }}>
-              <button 
-                className="add-note-btn"
-                onClick={() => setShowWelcomeModal(false)}
-                style={{ padding: '12px 24px', fontSize: '1rem' }}
-              >
-                Let's Get Started!
-              </button>
-            </div>
-            <button 
-              className="info-modal-close"
-              onClick={() => setShowWelcomeModal(false)}
-            >
-              ×
-            </button>
-          </div>
-        </div>
+      {/* Welcome Popup — config-driven via Admin Panel → Welcome Popup section */}
+      {initialsSubmitted && wpShouldShow && (
+        <WelcomePopupDisplay config={wpConfig} onDismiss={wpDismiss} />
       )}
       <div className="frotask-fab-stack">
         <FloatingMapButton />
         <FloatingHskWidget currentUser={currentUser} userProfile={userProfile} />
       </div>
+
+      {/* Announcement overlay — renders above all content, below admin panel */}
+      <AnnouncementOverlay
+        announcements={annToShow}
+        onDismiss={annDismiss}
+        onAcknowledge={annAck}
+      />
 
       {/* Admin Panel (admin only) */}
       {showAdmin && isAdmin && <AdminPanel onClose={() => setShowAdmin(false)} />}

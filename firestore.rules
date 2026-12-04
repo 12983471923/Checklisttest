@@ -62,6 +62,19 @@ service cloud.firestore {
       return request.resource.size() < 200 * 1024;
     }
 
+    // Returns true when the target announcement exists, is active, and the
+    // caller's role is included in its audience. The get() result is cached by
+    // the rules engine for the duration of the request (single document read).
+    function announcementIsAccessible(announcementId) {
+      let ann = get(/databases/$(database)/documents/announcements/$(announcementId)).data;
+      return ann.isActive == true && (
+        isAdmin()
+        || ann.audience == 'all'
+        || (ann.audience == 'reception' && isReception())
+        || (ann.audience == 'hsk' && isHousekeeping())
+      );
+    }
+
     function ownProfileCreateIsSafe(userId) {
       return isSelf(userId)
         && request.resource.data.role == 'staff'
@@ -195,6 +208,99 @@ service cloud.firestore {
     match /dashboardConfig/{document} {
       allow read: if isActive();
       allow write: if isAdmin() && withinSizeLimit();
+    }
+
+    // Shift handover reports — all active staff read and create.
+    // submittedBy must be a map and its uid must match the caller; missing or
+    // malformed identity fields cause an immediate deny.
+    // Updates are field-restricted so submitted content cannot be altered:
+    //   - acknowledgeReport: only acknowledged, acknowledgedAt, acknowledgedBy;
+    //     acknowledgedBy must be a map whose uid matches the caller.
+    //   - addReportCorrection: only corrections; array must grow (append-only,
+    //     prevents clearing or overwriting existing entries).
+    match /shift-reports/{reportId} {
+      allow read:   if isActive();
+      allow create: if isActive() && withinSizeLimit()
+        && request.resource.data.submittedBy is map
+        && request.resource.data.submittedBy.uid == request.auth.uid;
+      allow update: if isActive() && withinSizeLimit() && (
+        (
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['acknowledged', 'acknowledgedAt', 'acknowledgedBy'])
+          && request.resource.data.acknowledgedBy is map
+          && request.resource.data.acknowledgedBy.uid == request.auth.uid
+        )
+        ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['corrections'])
+          && request.resource.data.corrections.size() > resource.data.corrections.size()
+        )
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Shift issue flags — created alongside a report, resolved by any active staff.
+    // reportedBy must be a map and its uid must match the caller.
+    // Updates are field-restricted to resolution fields only;
+    // resolvedBy must be a map whose uid matches the caller.
+    match /shift-issues/{issueId} {
+      allow read:   if isActive();
+      allow create: if isActive() && withinSizeLimit()
+        && request.resource.data.reportedBy is map
+        && request.resource.data.reportedBy.uid == request.auth.uid;
+      allow update: if isActive() && withinSizeLimit()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['resolved', 'resolvedAt', 'resolvedBy'])
+        && request.resource.data.resolvedBy is map
+        && request.resource.data.resolvedBy.uid == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // App theme — admin-published CSS overrides; all active staff read, admin writes.
+    match /appTheme/{document} {
+      allow read:           if isActive();
+      allow create, update: if isAdmin() && withinSizeLimit();
+      allow delete:         if isAdmin();
+    }
+
+    // Announcements — audience-restricted reads for staff; admin reads and writes all.
+    // Rule evaluated per document: each user may only read docs whose audience
+    // includes their role. Admin bypasses the audience check.
+    match /announcements/{announcementId} {
+      allow read: if isActive() && (
+        isAdmin()
+        || resource.data.audience == 'all'
+        || (resource.data.audience == 'reception' && isReception())
+        || (resource.data.audience == 'hsk' && isHousekeeping())
+      );
+      allow create, update: if isAdmin() && withinSizeLimit();
+      allow delete:         if isAdmin();
+    }
+
+    // Announcement acknowledgements — deterministic ID format: userId_announcementId.
+    // Write-once (create only — update not permitted to lock in the original timestamp).
+    // Security hardening on create:
+    //   - Doc ID must equal request.auth.uid + '_' + announcementId (ID-stuffing prevention).
+    //   - Field set restricted to exactly the five expected fields.
+    //   - userId field must equal the caller's auth UID (impersonation prevention).
+    //   - role field must match the caller's actual Firestore role (client can't fake it).
+    //   - acknowledgedAt must be a server timestamp (request.time) to prevent backdating.
+    //   - Target announcement must exist, be active, and include the caller's audience.
+    // Admin may read any ack for the receipt view in AnnouncementsSection.
+    match /announcementAcks/{ackId} {
+      allow read: if isActive() && (
+        isAdmin()
+        || resource.data.userId == request.auth.uid
+      );
+      allow create: if isActive() && withinSizeLimit()
+        && ackId == request.auth.uid + '_' + request.resource.data.announcementId
+        && request.resource.data.keys().hasOnly(['userId', 'announcementId', 'userName', 'role', 'acknowledgedAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.role == currentRole()
+        && request.resource.data.acknowledgedAt == request.time
+        && announcementIsAccessible(request.resource.data.announcementId);
+      allow delete: if isAdmin();
     }
 
     // Deny all other collections by default

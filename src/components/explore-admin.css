@@ -1,4 +1,5 @@
 /* Explore Copenhagen Admin CMS */
+/* Tokens: all --ft-* vars inherit from .frotask-app (frotask-shell.css) */
 
 .explore-admin-section {
   max-width: 100%;
@@ -20,7 +21,6 @@
   background: rgba(255, 149, 0, 0.15);
 }
 
-
 .explore-admin-toolbar {
   display: flex;
   align-items: center;
@@ -33,7 +33,7 @@
 .explore-admin-view-tabs {
   display: flex;
   gap: 6px;
-  background: var(--ios-bg, #f2f2f7);
+  background: var(--ft-surface-container);
   padding: 4px;
   border-radius: 12px;
 }
@@ -45,7 +45,7 @@
   border-radius: 10px;
   font-size: 0.88rem;
   font-weight: 600;
-  color: var(--ios-secondary, #8e8e93);
+  color: var(--ft-secondary);
   cursor: pointer;
   transition: all 0.2s ease;
   display: flex;
@@ -54,13 +54,13 @@
 }
 
 .explore-admin-view-tabs button.active {
-  background: var(--ios-card, #fff);
-  color: var(--ios-label, #1c1c1e);
+  background: var(--ft-surface);
+  color: var(--ft-on-surface);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 
 .explore-admin-badge {
-  background: var(--ios-orange, #ff9500);
+  background: #ff9500;
   color: #fff;
   font-size: 0.72rem;
   padding: 2px 7px;
@@ -79,10 +79,10 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: var(--ios-card, #fff);
+  background: var(--ft-surface);
   border-radius: 16px;
   padding: 8px;
-  border: 1px solid var(--ios-separator, rgba(60, 60, 67, 0.12));
+  border: 1px solid var(--ft-outline-variant);
 }
 
 .explore-admin-cat-btn {
@@ -96,23 +96,24 @@
   cursor: pointer;
   text-align: left;
   font-size: 0.88rem;
-  color: var(--ios-label, #1c1c1e);
+  color: var(--ft-on-surface);
   transition: background 0.15s ease;
 }
 
 .explore-admin-cat-btn small {
   margin-left: auto;
-  color: var(--ios-secondary, #8e8e93);
+  color: var(--ft-secondary);
   font-size: 0.75rem;
 }
 
 .explore-admin-cat-btn.active {
-  background: var(--ios-blue, #007aff);
-  color: #fff;
+  background: var(--ft-primary);
+  color: var(--ft-on-primary);
 }
 
 .explore-admin-cat-btn.active small {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--ft-on-primary);
+  opacity: 0.8;
 }
 
 .explore-admin-add-row {
@@ -130,9 +131,9 @@
 }
 
 .explore-admin-place-card {
-  background: var(--ios-card, #fff);
+  background: var(--ft-surface);
   border-radius: 16px;
-  border: 1px solid var(--ios-separator, rgba(60, 60, 67, 0.12));
+  border: 1px solid var(--ft-outline-variant);
   overflow: hidden;
   transition: box-shadow 0.2s ease, opacity 0.2s ease;
 }
@@ -142,7 +143,7 @@
 }
 
 .explore-admin-place-card.is-pending {
-  border-color: var(--ios-orange, #ff9500);
+  border-color: #ff9500;
   box-shadow: 0 0 0 1px rgba(255, 149, 0, 0.2);
 }
 
@@ -178,8 +179,8 @@
   font-size: 0.72rem;
   padding: 2px 8px;
   border-radius: 980px;
-  background: var(--ios-bg, #f2f2f7);
-  color: var(--ios-secondary, #8e8e93);
+  background: var(--ft-surface-container);
+  color: var(--ft-secondary);
   font-weight: 600;
 }
 
@@ -188,9 +189,13 @@
 .explore-admin-chip.hidden { background: rgba(142, 142, 147, 0.15); }
 .explore-admin-chip.pending { background: rgba(255, 149, 0, 0.15); color: #c93400; }
 
+[data-theme="dark"] .explore-admin-chip.pin { color: #60a5fa; }
+[data-theme="dark"] .explore-admin-chip.featured { color: #fbbf24; }
+[data-theme="dark"] .explore-admin-chip.pending { color: #fb923c; }
+
 .explore-updated-badge {
   font-size: 0.72rem;
-  color: var(--ios-secondary, #8e8e93);
+  color: var(--ft-secondary);
 }
 
 .explore-updated-badge.automatic::before {
@@ -209,20 +214,20 @@
 }
 
 .explore-admin-place-actions .admin-icon-btn.active {
-  background: var(--ios-blue, #007aff);
-  color: #fff;
+  background: var(--ft-primary);
+  color: var(--ft-on-primary);
 }
 
 .explore-admin-expand {
   font-size: 1.2rem;
-  color: var(--ios-secondary, #8e8e93);
+  color: var(--ft-secondary);
   width: 24px;
   text-align: center;
 }
 
 .explore-admin-place-fields {
   padding: 0 16px 16px;
-  border-top: 1px solid var(--ios-separator, rgba(60, 60, 67, 0.12));
+  border-top: 1px solid var(--ft-outline-variant);
 }
 
 .explore-admin-field-grid {
@@ -238,7 +243,7 @@
   gap: 6px;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--ios-secondary, #8e8e93);
+  color: var(--ft-secondary);
 }
 
 .explore-admin-field-grid .full-width {
@@ -255,7 +260,7 @@
 
 .explore-admin-overrides p {
   margin: 4px 0 0;
-  color: var(--ios-secondary, #8e8e93);
+  color: var(--ft-secondary);
   font-size: 0.8rem;
 }
 
@@ -315,9 +320,12 @@
   border-radius: 980px;
 }
 
-.explore-admin-save-status.saving { color: var(--ios-secondary, #8e8e93); }
-.explore-admin-save-status.saved { color: var(--ios-green, #34c759); background: rgba(52, 199, 89, 0.12); }
-.explore-admin-save-status.error { color: var(--ios-red, #ff3b30); background: rgba(255, 59, 48, 0.12); }
+.explore-admin-save-status.saving { color: var(--ft-secondary); }
+.explore-admin-save-status.saved { color: #1d7a37; background: rgba(29, 122, 55, 0.12); }
+.explore-admin-save-status.error { color: #ba1a1a; background: rgba(186, 26, 26, 0.1); }
+
+[data-theme="dark"] .explore-admin-save-status.saved { color: #4ade80; background: rgba(29, 122, 55, 0.2); }
+[data-theme="dark"] .explore-admin-save-status.error { color: #ff8080; background: rgba(186, 26, 26, 0.2); }
 
 @media (max-width: 768px) {
   .explore-admin-layout {
@@ -373,18 +381,4 @@
   .explore-admin-add-row .admin-btn {
     width: 100%;
   }
-}
-
-[data-theme="dark"] .explore-admin-view-tabs {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-[data-theme="dark"] .explore-admin-view-tabs button.active {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-[data-theme="dark"] .explore-admin-place-card,
-[data-theme="dark"] .explore-admin-sidebar {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.1);
 }

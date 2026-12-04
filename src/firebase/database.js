@@ -265,12 +265,60 @@ export const subscribeToWakeUpCalls = (callback) => {
 // Breakfast Times Functions
 const BREAKFAST_COLLECTION = 'breakfast-times';
 
-export const saveBreakfastTimes = async (times) => {
+export const DEFAULT_WEEKDAY_TIMES = { start: '06:30', end: '10:00' };
+export const DEFAULT_WEEKEND_TIMES = { start: '07:00', end: '11:00' };
+
+const isCopenhagenWeekend = () => {
+  const day = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Copenhagen',
+    weekday: 'long'
+  }).format(new Date());
+  return day === 'Saturday' || day === 'Sunday';
+};
+
+// Returns { start, end } for today in Copenhagen from a full schedule object.
+export const getActiveTimesFromSchedule = (schedule) => {
+  if (!schedule) return DEFAULT_WEEKDAY_TIMES;
+  return isCopenhagenWeekend()
+    ? (schedule.weekend || DEFAULT_WEEKEND_TIMES)
+    : (schedule.weekday || DEFAULT_WEEKDAY_TIMES);
+};
+
+// Returns a new schedule with only the active day's slot replaced by newTimes.
+export const updateActiveBreakfastTimes = (schedule, newTimes) => {
+  const base = {
+    weekday: schedule?.weekday || DEFAULT_WEEKDAY_TIMES,
+    weekend: schedule?.weekend || DEFAULT_WEEKEND_TIMES,
+  };
+  return isCopenhagenWeekend()
+    ? { ...base, weekend: newTimes }
+    : { ...base, weekday: newTimes };
+};
+
+// Migrates old { start, end } documents to { weekday, weekend } without data loss.
+const migrateBreakfastSchedule = (data) => {
+  if (data?.weekday || data?.weekend) {
+    return {
+      weekday: data.weekday || DEFAULT_WEEKDAY_TIMES,
+      weekend: data.weekend || DEFAULT_WEEKEND_TIMES,
+    };
+  }
+  if (data?.start && data?.end) {
+    return {
+      weekday: { start: data.start, end: data.end },
+      weekend: { start: data.start, end: data.end },
+    };
+  }
+  return { weekday: DEFAULT_WEEKDAY_TIMES, weekend: DEFAULT_WEEKEND_TIMES };
+};
+
+// Saves a full { weekday, weekend } schedule.
+export const saveBreakfastTimes = async (schedule) => {
   const docRef = doc(db, BREAKFAST_COLLECTION, 'current');
-  
   try {
     await setDoc(docRef, {
-      ...times,
+      weekday: schedule.weekday || DEFAULT_WEEKDAY_TIMES,
+      weekend: schedule.weekend || DEFAULT_WEEKEND_TIMES,
       lastUpdated: Timestamp.now()
     });
   } catch (error) {
@@ -279,35 +327,45 @@ export const saveBreakfastTimes = async (times) => {
   }
 };
 
+// Returns full { weekday, weekend } schedule (migrates old format if needed).
 export const getBreakfastTimes = async () => {
   const docRef = doc(db, BREAKFAST_COLLECTION, 'current');
-  
   try {
     const docSnap = await getDoc(docRef);
     if (docSnap.exists()) {
-      const data = docSnap.data();
-      return { start: data.start, end: data.end };
-    } else {
-      return { start: '07:00', end: '11:00' };
+      return migrateBreakfastSchedule(docSnap.data());
     }
+    return { weekday: DEFAULT_WEEKDAY_TIMES, weekend: DEFAULT_WEEKEND_TIMES };
   } catch (error) {
     console.error('Error getting breakfast times:', error);
-    return { start: '07:00', end: '11:00' };
+    return { weekday: DEFAULT_WEEKDAY_TIMES, weekend: DEFAULT_WEEKEND_TIMES };
   }
 };
 
+// Backward-compatible subscription: callback receives { start, end } for today's Copenhagen day.
+// All existing display consumers (Sidebar, ReceptionPanels, HotelInfoPanel) remain unchanged.
 export const subscribeToBreakfastTimes = (callback) => {
   const docRef = doc(db, BREAKFAST_COLLECTION, 'current');
-  
-  return onSnapshot(docRef, (doc) => {
-    if (doc.exists()) {
-      const data = doc.data();
-      callback({ start: data.start, end: data.end });
-    } else {
-      callback({ start: '07:00', end: '11:00' });
-    }
+  return onSnapshot(docRef, (snap) => {
+    const schedule = snap.exists()
+      ? migrateBreakfastSchedule(snap.data())
+      : { weekday: DEFAULT_WEEKDAY_TIMES, weekend: DEFAULT_WEEKEND_TIMES };
+    callback(getActiveTimesFromSchedule(schedule));
   }, (error) => {
     console.error('Error listening to breakfast times updates:', error);
+  });
+};
+
+// Full-schedule subscription: callback receives { weekday, weekend } for editing.
+export const subscribeToBreakfastSchedule = (callback) => {
+  const docRef = doc(db, BREAKFAST_COLLECTION, 'current');
+  return onSnapshot(docRef, (snap) => {
+    callback(snap.exists()
+      ? migrateBreakfastSchedule(snap.data())
+      : { weekday: DEFAULT_WEEKDAY_TIMES, weekend: DEFAULT_WEEKEND_TIMES }
+    );
+  }, (error) => {
+    console.error('Error listening to breakfast schedule updates:', error);
   });
 };
 
