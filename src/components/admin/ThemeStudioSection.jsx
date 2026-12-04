@@ -1,40 +1,79 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   DEFAULT_THEME,
   FONT_OPTIONS,
   SHADOW_OPTIONS,
+  BUILT_IN_PRESETS,
   subscribeAppTheme,
   saveAppTheme,
   resetAppTheme,
 } from '../../firebase/appTheme';
 import { buildThemeCSS } from '../../hooks/useAppTheme';
 
-function ColorRow({ label, value, onChange }) {
+// ─── Reusable form controls ────────────────────────────────────────────────
+
+function ColorRow({ label, value, onChange, hint }) {
+  const [inputVal, setInputVal] = useState(value || '#000000');
+
+  useEffect(() => { setInputVal(value || '#000000'); }, [value]);
+
+  const isValidHex = (v) => /^#[0-9A-Fa-f]{6}$/.test(v);
+
+  const handleHex = (e) => {
+    const v = e.target.value;
+    setInputVal(v);
+    if (isValidHex(v)) onChange(v);
+  };
+
+  const handleBlur = () => {
+    if (!isValidHex(inputVal)) setInputVal(value || '#000000');
+  };
+
+  const safeVal = isValidHex(inputVal) ? inputVal : (value || '#000000');
+
   return (
     <div className="ts-row">
-      <span className="ts-label">{label}</span>
+      <span className="ts-label">
+        {label}
+        {hint && <span className="ts-row-hint">{hint}</span>}
+      </span>
       <div className="ts-color-wrap">
-        <input type="color" value={value || '#000000'} onChange={e => onChange(e.target.value)} />
-        <span className="ts-color-hex">{value || '#000000'}</span>
+        <input
+          type="color"
+          value={safeVal}
+          onChange={e => { setInputVal(e.target.value); onChange(e.target.value); }}
+        />
+        <input
+          type="text"
+          className="ts-hex-input"
+          value={inputVal}
+          onChange={handleHex}
+          onBlur={handleBlur}
+          maxLength={7}
+          spellCheck={false}
+          aria-label={`${label} hex value`}
+        />
       </div>
     </div>
   );
 }
 
-function SliderRow({ label, value, min, max, step = 1, unit = '', onChange }) {
+function SliderRow({ label, value, min, max, step = 1, unit = '', hint, onChange }) {
   return (
     <div className="ts-row">
-      <span className="ts-label">{label}</span>
+      <span className="ts-label">
+        {label}
+        {hint && <span className="ts-row-hint">{hint}</span>}
+      </span>
       <div className="ts-slider-wrap">
         <input
           type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={value}
+          min={min} max={max} step={step} value={value}
           onChange={e => onChange(Number(e.target.value))}
         />
-        <span className="ts-slider-value">{value}{unit}</span>
+        <span className="ts-slider-value">
+          {unit === 'px' && value >= 50 && max >= 50 ? 'Pill' : `${value}${unit}`}
+        </span>
       </div>
     </div>
   );
@@ -51,41 +90,126 @@ function SelectRow({ label, value, options, onChange }) {
   );
 }
 
-// Preview panel renders sample tasks scoped to its own container so the admin's
-// unsaved edits only affect this panel, not the live app.
+// ─── Live preview ──────────────────────────────────────────────────────────
+
 function ThemePreview({ theme }) {
   const css = buildThemeCSS(theme, '.ts-preview-root');
   return (
     <div className="ts-preview-root">
       <style>{css}</style>
-      <div className="ts-preview-label">Live Preview</div>
-      <div className="ts-preview-tasks">
-        {[
-          { id: 1, label: 'Check guest check-ins', cls: '' },
-          { id: 2, label: 'Complete room inspection', cls: 'is-complete' },
-          { id: 3, label: 'Fire alarm test — urgent', cls: 'is-critical' },
-          { id: 4, label: 'Preparing breakfast setup', cls: 'is-in-progress' },
-        ].map(t => (
-          <div key={t.id} className={`ts-preview-task ft-task-row ${t.cls}`}>
-            <span className="material-symbols-outlined ts-preview-task-check">
-              {t.cls === 'is-complete' ? 'check_circle' : 'radio_button_unchecked'}
-            </span>
-            <span className="ts-preview-task-text">{t.label}</span>
-            {t.cls === 'is-critical' && (
-              <span className="material-symbols-outlined ts-preview-task-warn">priority_high</span>
-            )}
+
+      <div className="ts-pv-label">Live Preview</div>
+
+      {/* Typography */}
+      <div className="ts-pv-block">
+        <div className="ts-pv-block-title">Typography</div>
+        <div className="ts-pv-heading">Falkoner Hotel</div>
+        <div className="ts-pv-body">Guest services · Reception dashboard for all shift operations and task management.</div>
+      </div>
+
+      {/* Buttons */}
+      <div className="ts-pv-block">
+        <div className="ts-pv-block-title">Buttons</div>
+        <div className="ts-pv-buttons">
+          <button type="button" className="ts-pv-btn ts-pv-btn-primary">Primary</button>
+          <button type="button" className="ts-pv-btn ts-pv-btn-secondary">Secondary</button>
+          <button type="button" className="ts-pv-btn ts-pv-btn-ghost">Ghost</button>
+        </div>
+      </div>
+
+      {/* Card */}
+      <div className="ts-pv-block">
+        <div className="ts-pv-block-title">Card</div>
+        <div className="ts-pv-card">
+          <div className="ts-pv-card-row">
+            <span className="material-symbols-outlined ts-pv-card-icon">hotel</span>
+            <div>
+              <div className="ts-pv-card-title">Room 204 · Check-in</div>
+              <div className="ts-pv-card-sub">Guest: J. Andersen · 14:00</div>
+            </div>
           </div>
-        ))}
+        </div>
+      </div>
+
+      {/* Nav item */}
+      <div className="ts-pv-block">
+        <div className="ts-pv-block-title">Navigation</div>
+        <div className="ts-pv-nav">
+          <div className="ts-pv-nav-item ts-pv-nav-active">
+            <span className="material-symbols-outlined">checklist</span>
+            <span>Checklist</span>
+          </div>
+          <div className="ts-pv-nav-item">
+            <span className="material-symbols-outlined">notes</span>
+            <span>Handover</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Task list */}
+      <div className="ts-pv-block">
+        <div className="ts-pv-block-title">Checklist Tasks</div>
+        <div className="ts-pv-tasks">
+          {[
+            { label: 'Check guest arrivals',   cls: '' },
+            { label: 'Room 204 inspection',    cls: 'is-complete',    icon: 'check_circle' },
+            { label: 'Fire alarm test — urgent', cls: 'is-critical',  icon: 'priority_high' },
+            { label: 'Breakfast setup',         cls: 'is-in-progress',icon: 'pending' },
+            { label: 'Key card stock',          cls: 'is-warning',    icon: 'warning' },
+            { label: 'Lobby flowers replaced',  cls: 'is-success',    icon: 'check' },
+          ].map((t, i) => (
+            <div key={i} className={`ts-pv-task ft-task-row ${t.cls}`}>
+              <span className="material-symbols-outlined ts-pv-task-icon">
+                {t.icon || 'radio_button_unchecked'}
+              </span>
+              <span className="ts-pv-task-text">{t.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Form input */}
+      <div className="ts-pv-block">
+        <div className="ts-pv-block-title">Form Input</div>
+        <input
+          className="ts-pv-input"
+          type="text"
+          placeholder="Add a handover note…"
+          readOnly
+        />
+      </div>
+
+      {/* Status badges */}
+      <div className="ts-pv-block">
+        <div className="ts-pv-block-title">Status</div>
+        <div className="ts-pv-badges">
+          <span className="ts-pv-badge ts-pv-badge-success">Completed</span>
+          <span className="ts-pv-badge ts-pv-badge-warning">Pending</span>
+          <span className="ts-pv-badge ts-pv-badge-error">Urgent</span>
+        </div>
       </div>
     </div>
   );
 }
+
+// ─── Main component ────────────────────────────────────────────────────────
+
+const SECTION_IDS = {
+  Colors:     'ts-sec-colors',
+  Typography: 'ts-sec-typography',
+  Shapes:     'ts-sec-shapes',
+  Tasks:      'ts-sec-tasks',
+  Presets:    'ts-sec-presets',
+};
 
 export default function ThemeStudioSection() {
   const [publishedTheme, setPublishedTheme] = useState(null);
   const [form, setForm] = useState({ ...DEFAULT_THEME });
   const [isDirty, setIsDirty] = useState(false);
   const [status, setStatus] = useState(null);
+  const [hoveredPreset, setHoveredPreset] = useState(null);
+  const [activePresetName, setActivePresetName] = useState(null);
+  const formColRef = useRef(null);
 
   useEffect(() => {
     return subscribeAppTheme((theme) => {
@@ -98,11 +222,13 @@ export default function ThemeStudioSection() {
   const set = (key, value) => {
     setForm(prev => ({ ...prev, [key]: value }));
     setIsDirty(true);
+    setActivePresetName(null);
   };
 
   const setNested = (key, sub, value) => {
     setForm(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [sub]: value } }));
     setIsDirty(true);
+    setActivePresetName(null);
   };
 
   const flash = (s) => {
@@ -140,6 +266,14 @@ export default function ThemeStudioSection() {
     setForm(publishedTheme ? { ...DEFAULT_THEME, ...publishedTheme } : { ...DEFAULT_THEME });
     setIsDirty(false);
     setStatus(null);
+    setActivePresetName(null);
+  };
+
+  const handleApplyBuiltIn = (preset) => {
+    const { name: _n, description: _d, swatch: _s, mode: _m, ...vals } = preset;
+    setForm(prev => ({ ...DEFAULT_THEME, ...vals, presets: prev.presets || [] }));
+    setIsDirty(true);
+    setActivePresetName(preset.name);
   };
 
   const handleSavePreset = () => {
@@ -161,20 +295,31 @@ export default function ThemeStudioSection() {
     set('presets', updated);
   };
 
+  const scrollTo = (id) => {
+    const el = document.getElementById(id);
+    if (el && formColRef.current) {
+      formColRef.current.scrollTo({ top: el.offsetTop - 16, behavior: 'smooth' });
+    }
+  };
+
   return (
     <div className="ts-wrapper">
+      {/* Header */}
       <div className="ts-page-header">
         <div className="ts-page-header-title">
           <span className="material-symbols-outlined">palette</span>
           <div>
-            <h2>Theme Studio</h2>
-            <p>Customise the appearance for all Reception staff. Publish to apply changes globally.</p>
+            <h2>Website Customization Studio</h2>
+            <p>Customise colors, typography, shapes and task states for all staff. Changes apply instantly on publish.</p>
           </div>
         </div>
         <div className="ts-page-header-actions">
           {status === 'saving' && <span className="admin-save-status saving">Saving…</span>}
           {status === 'saved'  && <span className="admin-save-status saved">Published ✓</span>}
           {status === 'error'  && <span className="admin-save-status error">Save failed</span>}
+          {isDirty && (
+            <span className="ts-draft-badge">Unpublished changes</span>
+          )}
           {isDirty && (
             <button type="button" className="ts-btn ts-btn-ghost" onClick={handleDiscard}>
               Discard
@@ -196,30 +341,100 @@ export default function ThemeStudioSection() {
         </div>
       </div>
 
+      {/* Section tab strip */}
+      <div className="ts-tab-strip">
+        {Object.entries(SECTION_IDS).map(([label, id]) => (
+          <button
+            key={label}
+            type="button"
+            className="ts-tab"
+            onClick={() => scrollTo(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Body */}
       <div className="ts-body">
-        <div className="ts-form-col">
+        <div className="ts-form-col" ref={formColRef}>
 
-          <section className="ts-section">
-            <h3 className="ts-section-title">Colours</h3>
-            <ColorRow label="Accent / Primary"   value={form.primaryColor}   onChange={v => set('primaryColor', v)} />
-            <ColorRow label="Text on Accent"      value={form.onPrimaryColor} onChange={v => set('onPrimaryColor', v)} />
+          {/* ── COLORS ─────────────────────────────── */}
+          <section className="ts-section" id={SECTION_IDS.Colors}>
+            <h3 className="ts-section-title">Identity Colors</h3>
+
+            <div className="ts-subsection">
+              <h4>Primary</h4>
+              <ColorRow label="Primary color"   hint="Buttons, links, highlights" value={form.primaryColor}   onChange={v => set('primaryColor', v)} />
+              <ColorRow label="Text on primary" hint="Readable over primary bg"   value={form.onPrimaryColor} onChange={v => set('onPrimaryColor', v)} />
+            </div>
+
+            <div className="ts-subsection">
+              <h4>Secondary &amp; muted</h4>
+              <ColorRow label="Secondary"   hint="Nav icons, subtitles"  value={form.secondaryColor}         onChange={v => set('secondaryColor', v)} />
+              <ColorRow label="Error / danger" hint="Destructive actions"  value={form.errorColor}           onChange={v => set('errorColor', v)} />
+            </div>
+
+            <h3 className="ts-section-title" style={{ marginTop: 20 }}>Surface Colors</h3>
+            <p className="ts-section-hint">Controls backgrounds of the page, cards and containers.</p>
+
+            <div className="ts-subsection">
+              <h4>Backgrounds</h4>
+              <ColorRow label="App background"   hint="Page / outer bg"         value={form.backgroundColor}          onChange={v => set('backgroundColor', v)} />
+              <ColorRow label="Surface / cards"  hint="Cards, panels, modals"   value={form.surfaceColor}             onChange={v => set('surfaceColor', v)} />
+              <ColorRow label="Muted surface"    hint="Inputs, contained areas" value={form.surfaceContainerColor}    onChange={v => set('surfaceContainerColor', v)} />
+              <ColorRow label="Hover surface"    hint="Hover states, dividers"  value={form.surfaceContainerHighColor} onChange={v => set('surfaceContainerHighColor', v)} />
+            </div>
+
+            <h3 className="ts-section-title" style={{ marginTop: 20 }}>Text Colors</h3>
+            <div className="ts-subsection">
+              <h4>Foreground</h4>
+              <ColorRow label="Primary text"   hint="Headings, main copy"    value={form.onSurfaceColor}        onChange={v => set('onSurfaceColor', v)} />
+              <ColorRow label="Secondary text" hint="Labels, metadata"       value={form.onSurfaceVariantColor}  onChange={v => set('onSurfaceVariantColor', v)} />
+            </div>
+
+            <h3 className="ts-section-title" style={{ marginTop: 20 }}>Borders</h3>
+            <div className="ts-subsection">
+              <h4>Outlines</h4>
+              <ColorRow label="Subtle border"  hint="Cards, dividers"     value={form.outlineVariantColor} onChange={v => set('outlineVariantColor', v)} />
+              <ColorRow label="Border"         hint="Inputs, strong lines" value={form.outlineColor}        onChange={v => set('outlineColor', v)} />
+            </div>
           </section>
 
-          <section className="ts-section">
+          {/* ── TYPOGRAPHY ─────────────────────────── */}
+          <section className="ts-section" id={SECTION_IDS.Typography}>
             <h3 className="ts-section-title">Typography</h3>
-            <SelectRow label="Font Family" value={form.fontFamily} options={FONT_OPTIONS} onChange={v => set('fontFamily', v)} />
-            <SliderRow label="Font Size" value={form.fontSize || 15} min={12} max={20} unit="px" onChange={v => set('fontSize', v)} />
+            <SelectRow label="Body font"    value={form.fontFamily}        options={FONT_OPTIONS}  onChange={v => set('fontFamily', v)} />
+            <SelectRow
+              label="Heading font"
+              value={form.headingFontFamily || ''}
+              options={[{ label: 'Same as body', value: '' }, ...FONT_OPTIONS]}
+              onChange={v => set('headingFontFamily', v)}
+            />
+            <SliderRow label="Base font size" value={form.fontSize || 15}         min={12} max={20} unit="px"   onChange={v => set('fontSize', v)} />
+            <SliderRow label="Line height"    value={form.lineHeight ?? 1.6}      min={1.2} max={2.2} step={0.05} unit="" onChange={v => set('lineHeight', v)} />
+            <SliderRow
+              label="Letter spacing"
+              hint="0 = normal"
+              value={form.letterSpacing ?? 0}
+              min={0} max={0.1} step={0.01} unit="em"
+              onChange={v => set('letterSpacing', v)}
+            />
           </section>
 
-          <section className="ts-section">
-            <h3 className="ts-section-title">Card Style</h3>
-            <SliderRow label="Corner Radius" value={form.cardRadius ?? 24} min={0} max={32} unit="px" onChange={v => set('cardRadius', v)} />
-            <SelectRow label="Card Shadow"   value={form.cardShadow || 'sm'} options={SHADOW_OPTIONS} onChange={v => set('cardShadow', v)} />
+          {/* ── SHAPES & LAYOUT ────────────────────── */}
+          <section className="ts-section" id={SECTION_IDS.Shapes}>
+            <h3 className="ts-section-title">Shapes &amp; Layout</h3>
+            <SliderRow label="Card radius"   value={form.cardRadius ?? 24}  min={0} max={32} unit="px"  onChange={v => set('cardRadius', v)} />
+            <SliderRow label="Button radius" hint="50 = pill"  value={form.buttonRadius ?? 50} min={0} max={50} unit="px"  onChange={v => set('buttonRadius', v)} />
+            <SliderRow label="Input radius"  value={form.inputRadius ?? 8}  min={0} max={20} unit="px"  onChange={v => set('inputRadius', v)} />
+            <SelectRow label="Card shadow"   value={form.cardShadow || 'sm'} options={SHADOW_OPTIONS}   onChange={v => set('cardShadow', v)} />
           </section>
 
-          <section className="ts-section">
+          {/* ── TASK STATES ────────────────────────── */}
+          <section className="ts-section" id={SECTION_IDS.Tasks}>
             <h3 className="ts-section-title">Task States</h3>
-            <p className="ts-section-hint">Override colours for specific task states. Leave blank to use defaults.</p>
+            <p className="ts-section-hint">Override colors for specific checklist states. Blank color fields use the app defaults.</p>
 
             <div className="ts-subsection">
               <h4>Completed tasks</h4>
@@ -237,26 +452,78 @@ export default function ThemeStudioSection() {
             </div>
 
             <div className="ts-subsection">
-              <h4>Critical / Urgent tasks</h4>
+              <h4><span className="ts-state-dot" style={{ background: form.taskCritical?.border || '#ba1a1a' }} />Critical / Urgent</h4>
               <ColorRow label="Background"    value={form.taskCritical?.background || '#fce8e6'} onChange={v => setNested('taskCritical', 'background', v)} />
               <ColorRow label="Accent/Border" value={form.taskCritical?.border     || '#ba1a1a'} onChange={v => setNested('taskCritical', 'border', v)} />
+              <ColorRow label="Text"          value={form.taskCritical?.text       || '#ba1a1a'} onChange={v => setNested('taskCritical', 'text', v)} />
             </div>
 
             <div className="ts-subsection">
-              <h4>In-progress tasks</h4>
+              <h4><span className="ts-state-dot" style={{ background: form.taskInProgress?.border || '#1a73e8' }} />In-progress</h4>
               <ColorRow label="Background"    value={form.taskInProgress?.background || '#e8f0fe'} onChange={v => setNested('taskInProgress', 'background', v)} />
               <ColorRow label="Accent/Border" value={form.taskInProgress?.border     || '#1a73e8'} onChange={v => setNested('taskInProgress', 'border', v)} />
+              <ColorRow label="Text"          value={form.taskInProgress?.text       || '#1a73e8'} onChange={v => setNested('taskInProgress', 'text', v)} />
+            </div>
+
+            <div className="ts-subsection">
+              <h4><span className="ts-state-dot" style={{ background: form.taskWarning?.border || '#f59e0b' }} />Warning</h4>
+              <ColorRow label="Background"    value={form.taskWarning?.background || '#fff8e1'} onChange={v => setNested('taskWarning', 'background', v)} />
+              <ColorRow label="Accent/Border" value={form.taskWarning?.border     || '#f59e0b'} onChange={v => setNested('taskWarning', 'border', v)} />
+              <ColorRow label="Text"          value={form.taskWarning?.text       || '#8a6400'} onChange={v => setNested('taskWarning', 'text', v)} />
+            </div>
+
+            <div className="ts-subsection">
+              <h4><span className="ts-state-dot" style={{ background: form.taskSuccess?.border || '#34a853' }} />Success</h4>
+              <ColorRow label="Background"    value={form.taskSuccess?.background || '#e6f4ea'} onChange={v => setNested('taskSuccess', 'background', v)} />
+              <ColorRow label="Accent/Border" value={form.taskSuccess?.border     || '#34a853'} onChange={v => setNested('taskSuccess', 'border', v)} />
+              <ColorRow label="Text"          value={form.taskSuccess?.text       || '#137333'} onChange={v => setNested('taskSuccess', 'text', v)} />
+            </div>
+
+            <div className="ts-subsection">
+              <h4><span className="ts-state-dot" style={{ background: form.taskPending?.border || '#888888' }} />Pending (optional override)</h4>
+              <ColorRow label="Background"    value={form.taskPending?.background || '#f5f5f5'} onChange={v => setNested('taskPending', 'background', v === '#f5f5f5' ? '' : v)} />
+              <ColorRow label="Accent/Border" value={form.taskPending?.border     || '#888888'} onChange={v => setNested('taskPending', 'border', v === '#888888' ? '' : v)} />
             </div>
           </section>
 
-          <section className="ts-section">
-            <h3 className="ts-section-title">Saved Presets</h3>
+          {/* ── PRESETS ────────────────────────────── */}
+          <section className="ts-section" id={SECTION_IDS.Presets}>
+            <h3 className="ts-section-title">Built-in Presets</h3>
+            <p className="ts-section-hint">Hover to preview · Click to load into draft · Publish to apply to all staff</p>
+            <div className="ts-preset-grid">
+              {BUILT_IN_PRESETS.map((preset) => (
+                <button
+                  key={preset.name}
+                  type="button"
+                  className={`ts-preset-card${activePresetName === preset.name ? ' is-active' : ''}`}
+                  onClick={() => handleApplyBuiltIn(preset)}
+                  onMouseEnter={() => setHoveredPreset(preset)}
+                  onMouseLeave={() => setHoveredPreset(null)}
+                  title={preset.description}
+                >
+                  <div className="ts-preset-card-header">
+                    <div className="ts-preset-swatches">
+                      {preset.swatch.map((c, i) => (
+                        <span key={i} className="ts-preset-swatch" style={{ background: c }} />
+                      ))}
+                    </div>
+                    <span className={`ts-preset-mode ts-preset-mode--${preset.mode || 'light'}`}>
+                      {preset.mode === 'dark' ? 'D' : 'L'}
+                    </span>
+                  </div>
+                  <span className="ts-preset-card-name">{preset.name}</span>
+                  <span className="ts-preset-card-desc">{preset.description}</span>
+                </button>
+              ))}
+            </div>
+
+            <h3 className="ts-section-title" style={{ marginTop: 24 }}>Custom Presets</h3>
             <button type="button" className="ts-btn ts-btn-ghost ts-btn-sm" onClick={handleSavePreset}>
               <span className="material-symbols-outlined">bookmark_add</span>
               Save current as preset
             </button>
             {(!form.presets || form.presets.length === 0) && (
-              <p className="ts-empty-hint">No presets saved yet</p>
+              <p className="ts-empty-hint">No custom presets saved yet</p>
             )}
             <div className="ts-preset-list">
               {(form.presets || []).map((p, i) => (
@@ -274,8 +541,9 @@ export default function ThemeStudioSection() {
 
         </div>
 
+        {/* Preview column — shows hovered preset or current draft */}
         <div className="ts-preview-col">
-          <ThemePreview theme={form} />
+          <ThemePreview theme={hoveredPreset ? { ...DEFAULT_THEME, ...hoveredPreset } : form} />
         </div>
       </div>
     </div>

@@ -32,14 +32,17 @@ import ExploreAdminSection from './ExploreAdminSection';
 import DashboardConfigSection from './admin/DashboardConfigSection';
 import ThemeStudioSection from './admin/ThemeStudioSection';
 import AnnouncementsSection from './admin/AnnouncementsSection';
+import WelcomePopupSection from './admin/WelcomePopupSection';
 import './admin/theme-studio.css';
 import './admin/announcements-admin.css';
+import './admin/welcome-popup-admin.css';
 
 const SECTIONS = [
   { id: 'tasks',         label: 'Tasks',             icon: 'checklist' },
   { id: 'dashboard',     label: 'Dashboard',          icon: 'dashboard' },
   { id: 'theme-studio',  label: 'Theme Studio',       icon: 'palette' },
   { id: 'announcements', label: 'Announcements',      icon: 'campaign' },
+  { id: 'welcome-popup', label: 'Welcome Popup',      icon: 'waving_hand' },
   { id: 'explore',       label: 'Explore Copenhagen', icon: 'explore' },
   { id: 'users',         label: 'Users',              icon: 'group' },
   { id: 'instructions',  label: 'Instructions',       icon: 'assignment' },
@@ -107,6 +110,7 @@ const AdminPanel = ({ onClose }) => {
             {activeSection === 'dashboard' && <DashboardConfigSection />}
             {activeSection === 'theme-studio' && <ThemeStudioSection />}
             {activeSection === 'announcements' && <AnnouncementsSection />}
+            {activeSection === 'welcome-popup' && <WelcomePopupSection />}
             {activeSection === 'explore' && <ExploreAdminSection />}
             {activeSection === 'users' && <UsersSection />}
             {activeSection === 'instructions' && <InstructionsSection />}

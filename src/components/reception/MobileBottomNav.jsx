@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function MobileBottomNav({ active, onTasks, onHsk, onExplore, onFlights }) {
+export default function MobileBottomNav({ active, onTasks, onHsk, onExplore }) {
   return (
     <nav className="ft-mobile-bottom-nav" aria-label="Mobile navigation">
       <button
@@ -22,10 +22,6 @@ export default function MobileBottomNav({ active, onTasks, onHsk, onExplore, onF
       >
         <span className="material-symbols-outlined">explore</span>
         <span>Explore</span>
-      </button>
-      <button type="button" className="ft-mobile-nav-item" onClick={onFlights}>
-        <span className="material-symbols-outlined">flight</span>
-        <span>Flights</span>
       </button>
     </nav>
   );
