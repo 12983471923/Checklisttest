@@ -93,13 +93,13 @@ function SelectRow({ label, value, options, onChange }) {
 
 // ─── Live preview ──────────────────────────────────────────────────────────
 
-function ThemePreview({ theme }) {
+function ThemePreview({ theme, isDark }) {
   const css = buildThemeCSS(theme, '.ts-preview-root');
   return (
     <div className="ts-preview-root">
       <style>{css}</style>
 
-      <div className="ts-pv-label">Live Preview</div>
+      <div className="ts-pv-label">{isDark ? '🌙 Dark Mode Preview' : 'Live Preview'}</div>
 
       {/* Typography */}
       <div className="ts-pv-block">
@@ -152,12 +152,12 @@ function ThemePreview({ theme }) {
         <div className="ts-pv-block-title">Checklist Tasks</div>
         <div className="ts-pv-tasks">
           {[
-            { label: 'Check guest arrivals',   cls: '' },
-            { label: 'Room 204 inspection',    cls: 'is-complete',    icon: 'check_circle' },
-            { label: 'Fire alarm test — urgent', cls: 'is-critical',  icon: 'priority_high' },
-            { label: 'Breakfast setup',         cls: 'is-in-progress',icon: 'pending' },
-            { label: 'Key card stock',          cls: 'is-warning',    icon: 'warning' },
-            { label: 'Lobby flowers replaced',  cls: 'is-success',    icon: 'check' },
+            { label: 'Check guest arrivals',     cls: '' },
+            { label: 'Room 204 inspection',      cls: 'is-complete',    icon: 'check_circle' },
+            { label: 'Fire alarm — urgent',      cls: 'is-critical',    icon: 'priority_high' },
+            { label: 'Breakfast setup',          cls: 'is-in-progress', icon: 'pending' },
+            { label: 'Key card stock',           cls: 'is-warning',     icon: 'warning' },
+            { label: 'Lobby flowers replaced',   cls: 'is-success',     icon: 'check' },
           ].map((t, i) => (
             <div key={i} className={`ts-pv-task ft-task-row ${t.cls}`}>
               <span className="material-symbols-outlined ts-pv-task-icon">
@@ -211,6 +211,7 @@ export default function ThemeStudioSection() {
   const [status, setStatus] = useState(null);
   const [hoveredPreset, setHoveredPreset] = useState(null);
   const [activePresetName, setActivePresetName] = useState(null);
+  const [modeTab, setModeTab] = useState('light');
   const formColRef = useRef(null);
 
   useEffect(() => {
@@ -221,6 +222,7 @@ export default function ThemeStudioSection() {
     });
   }, []);
 
+  // Light-mode setters
   const set = (key, value) => {
     setForm(prev => ({ ...prev, [key]: value }));
     setIsDirty(true);
@@ -229,6 +231,28 @@ export default function ThemeStudioSection() {
 
   const setNested = (key, sub, value) => {
     setForm(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [sub]: value } }));
+    setIsDirty(true);
+    setActivePresetName(null);
+  };
+
+  // Dark-mode setters
+  const setDark = (key, value) => {
+    setForm(prev => ({
+      ...prev,
+      dark: { ...(prev.dark || DEFAULT_THEME.dark || {}), [key]: value },
+    }));
+    setIsDirty(true);
+    setActivePresetName(null);
+  };
+
+  const setDarkNested = (key, sub, value) => {
+    setForm(prev => {
+      const prevDark = prev.dark || DEFAULT_THEME.dark || {};
+      return {
+        ...prev,
+        dark: { ...prevDark, [key]: { ...(prevDark[key] || {}), [sub]: value } },
+      };
+    });
     setIsDirty(true);
     setActivePresetName(null);
   };
@@ -271,9 +295,35 @@ export default function ThemeStudioSection() {
     setActivePresetName(null);
   };
 
+  const handleRestoreLight = () => {
+    if (!window.confirm('Restore Light Mode to default colors? Dark mode settings are unaffected.')) return;
+    setForm(prev => ({
+      ...DEFAULT_THEME,
+      dark: prev.dark || DEFAULT_THEME.dark,
+      presets: prev.presets || [],
+      xmasEnabled: prev.xmasEnabled,
+      xmasIntensity: prev.xmasIntensity,
+    }));
+    setIsDirty(true);
+    setActivePresetName(null);
+  };
+
+  const handleRestoreDark = () => {
+    if (!window.confirm('Restore Dark Mode to default colors? Light mode settings are unaffected.')) return;
+    setForm(prev => ({ ...prev, dark: { ...DEFAULT_THEME.dark } }));
+    setIsDirty(true);
+    setActivePresetName(null);
+  };
+
+  // Applying a preset preserves the current dark config unless the preset has its own dark palette.
   const handleApplyBuiltIn = (preset) => {
-    const { name: _n, description: _d, swatch: _s, mode: _m, ...vals } = preset;
-    setForm(prev => ({ ...DEFAULT_THEME, ...vals, presets: prev.presets || [] }));
+    const { name: _n, description: _d, swatch: _s, mode: _m, dark: darkOverride, ...vals } = preset;
+    setForm(prev => ({
+      ...DEFAULT_THEME,
+      ...vals,
+      presets: prev.presets || [],
+      dark: darkOverride !== undefined ? darkOverride : (prev.dark || DEFAULT_THEME.dark),
+    }));
     setIsDirty(true);
     setActivePresetName(preset.name);
   };
@@ -304,6 +354,42 @@ export default function ThemeStudioSection() {
     }
   };
 
+  // ── Mode-aware helpers ─────────────────────────────────────────────────────
+  const dk = form.dark || DEFAULT_THEME.dark || {};
+  // Read a color from the active mode
+  const cv = (key) => modeTab === 'dark' ? (dk[key] ?? DEFAULT_THEME.dark?.[key] ?? '') : (form[key] ?? '');
+  // Write a color to the active mode
+  const setCV = (key, value) => modeTab === 'dark' ? setDark(key, value) : set(key, value);
+  // Read a task-state object from the active mode
+  const tf = (parent) => modeTab === 'dark' ? (dk[parent] || DEFAULT_THEME.dark?.[parent] || {}) : (form[parent] || {});
+  // Write a task-state sub-key to the active mode
+  const setTF = (parent, sub, value) => modeTab === 'dark' ? setDarkNested(parent, sub, value) : setNested(parent, sub, value);
+
+  // Dark fallback values for display in task rows
+  const DK_FALLBACKS = {
+    taskCritical:  { background: '#3D1414', text: '#FF6B63', border: '#FF453A' },
+    taskInProgress:{ background: '#0D1F3A', text: '#60A5FA', border: '#0A84FF' },
+    taskWarning:   { background: '#3D2800', text: '#FF9F0A', border: '#FF9F0A' },
+    taskSuccess:   { background: '#0D3020', text: '#30D158', border: '#30D158' },
+    taskPending:   { background: '#2A2A2C', text: '', border: '#3A3A3C' },
+  };
+
+  const tfv = (parent, sub, lightFallback, darkFallback) => {
+    const src = tf(parent);
+    return src[sub] ?? (modeTab === 'dark' ? (DK_FALLBACKS[parent]?.[sub] ?? darkFallback ?? '') : (lightFallback ?? ''));
+  };
+
+  // ── Preview theme ──────────────────────────────────────────────────────────
+  const previewTheme = (() => {
+    if (hoveredPreset) {
+      const base = { ...DEFAULT_THEME, ...hoveredPreset };
+      if (modeTab === 'dark') return { ...base, ...(hoveredPreset.dark || base.dark || DEFAULT_THEME.dark || {}) };
+      return base;
+    }
+    if (modeTab === 'dark') return { ...form, ...(form.dark || DEFAULT_THEME.dark || {}) };
+    return form;
+  })();
+
   return (
     <div className="ts-wrapper">
       {/* Header */}
@@ -319,9 +405,7 @@ export default function ThemeStudioSection() {
           {status === 'saving' && <span className="admin-save-status saving">Saving…</span>}
           {status === 'saved'  && <span className="admin-save-status saved">Published ✓</span>}
           {status === 'error'  && <span className="admin-save-status error">Save failed</span>}
-          {isDirty && (
-            <span className="ts-draft-badge">Unpublished changes</span>
-          )}
+          {isDirty && <span className="ts-draft-badge">Unpublished changes</span>}
           {isDirty && (
             <button type="button" className="ts-btn ts-btn-ghost" onClick={handleDiscard}>
               Discard
@@ -346,12 +430,7 @@ export default function ThemeStudioSection() {
       {/* Section tab strip */}
       <div className="ts-tab-strip">
         {Object.entries(SECTION_IDS).map(([label, id]) => (
-          <button
-            key={label}
-            type="button"
-            className="ts-tab"
-            onClick={() => scrollTo(id)}
-          >
+          <button key={label} type="button" className="ts-tab" onClick={() => scrollTo(id)}>
             {label}
           </button>
         ))}
@@ -361,20 +440,53 @@ export default function ThemeStudioSection() {
       <div className="ts-body">
         <div className="ts-form-col" ref={formColRef}>
 
-          {/* ── COLORS ─────────────────────────────── */}
+          {/* ── COLORS ─────────────────────────── */}
           <section className="ts-section" id={SECTION_IDS.Colors}>
+
+            {/* Light / Dark mode toggle */}
+            <div className="ts-mode-toggle">
+              <button
+                type="button"
+                className={`ts-mode-btn${modeTab === 'light' ? ' is-active' : ''}`}
+                onClick={() => setModeTab('light')}
+              >
+                <span className="material-symbols-outlined">light_mode</span>
+                Light Mode
+              </button>
+              <button
+                type="button"
+                className={`ts-mode-btn${modeTab === 'dark' ? ' is-active' : ''}`}
+                onClick={() => setModeTab('dark')}
+              >
+                <span className="material-symbols-outlined">dark_mode</span>
+                Dark Mode
+              </button>
+              <div className="ts-mode-toggle-actions">
+                {modeTab === 'light' && (
+                  <button type="button" className="ts-btn ts-btn-ghost ts-btn-sm" onClick={handleRestoreLight}>
+                    Restore light defaults
+                  </button>
+                )}
+                {modeTab === 'dark' && (
+                  <button type="button" className="ts-btn ts-btn-ghost ts-btn-sm" onClick={handleRestoreDark}>
+                    Restore dark defaults
+                  </button>
+                )}
+              </div>
+            </div>
+
             <h3 className="ts-section-title">Identity Colors</h3>
 
             <div className="ts-subsection">
               <h4>Primary</h4>
-              <ColorRow label="Primary color"   hint="Buttons, links, highlights" value={form.primaryColor}   onChange={v => set('primaryColor', v)} />
-              <ColorRow label="Text on primary" hint="Readable over primary bg"   value={form.onPrimaryColor} onChange={v => set('onPrimaryColor', v)} />
+              <ColorRow label="Primary color"   hint="Buttons, links, highlights" value={cv('primaryColor')}   onChange={v => setCV('primaryColor', v)} />
+              <ColorRow label="Text on primary" hint="Readable over primary bg"   value={cv('onPrimaryColor')} onChange={v => setCV('onPrimaryColor', v)} />
             </div>
 
             <div className="ts-subsection">
               <h4>Secondary &amp; muted</h4>
-              <ColorRow label="Secondary"   hint="Nav icons, subtitles"  value={form.secondaryColor}         onChange={v => set('secondaryColor', v)} />
-              <ColorRow label="Error / danger" hint="Destructive actions"  value={form.errorColor}           onChange={v => set('errorColor', v)} />
+              <ColorRow label="Secondary"      hint="Nav icons, subtitles"  value={cv('secondaryColor')} onChange={v => setCV('secondaryColor', v)} />
+              <ColorRow label="Error / danger" hint="Destructive actions"   value={cv('errorColor')}     onChange={v => setCV('errorColor', v)} />
             </div>
 
             <h3 className="ts-section-title" style={{ marginTop: 20 }}>Surface Colors</h3>
@@ -382,30 +494,33 @@ export default function ThemeStudioSection() {
 
             <div className="ts-subsection">
               <h4>Backgrounds</h4>
-              <ColorRow label="App background"   hint="Page / outer bg"         value={form.backgroundColor}          onChange={v => set('backgroundColor', v)} />
-              <ColorRow label="Surface / cards"  hint="Cards, panels, modals"   value={form.surfaceColor}             onChange={v => set('surfaceColor', v)} />
-              <ColorRow label="Muted surface"    hint="Inputs, contained areas" value={form.surfaceContainerColor}    onChange={v => set('surfaceContainerColor', v)} />
-              <ColorRow label="Hover surface"    hint="Hover states, dividers"  value={form.surfaceContainerHighColor} onChange={v => set('surfaceContainerHighColor', v)} />
+              <ColorRow label="App background"   hint="Page / outer bg"         value={cv('backgroundColor')}           onChange={v => setCV('backgroundColor', v)} />
+              <ColorRow label="Surface / cards"  hint="Cards, panels, modals"   value={cv('surfaceColor')}              onChange={v => setCV('surfaceColor', v)} />
+              <ColorRow label="Muted surface"    hint="Inputs, contained areas" value={cv('surfaceContainerColor')}     onChange={v => setCV('surfaceContainerColor', v)} />
+              <ColorRow label="Hover surface"    hint="Hover states, dividers"  value={cv('surfaceContainerHighColor')} onChange={v => setCV('surfaceContainerHighColor', v)} />
             </div>
 
             <h3 className="ts-section-title" style={{ marginTop: 20 }}>Text Colors</h3>
             <div className="ts-subsection">
               <h4>Foreground</h4>
-              <ColorRow label="Primary text"   hint="Headings, main copy"    value={form.onSurfaceColor}        onChange={v => set('onSurfaceColor', v)} />
-              <ColorRow label="Secondary text" hint="Labels, metadata"       value={form.onSurfaceVariantColor}  onChange={v => set('onSurfaceVariantColor', v)} />
+              <ColorRow label="Primary text"   hint="Headings, main copy" value={cv('onSurfaceColor')}        onChange={v => setCV('onSurfaceColor', v)} />
+              <ColorRow label="Secondary text" hint="Labels, metadata"    value={cv('onSurfaceVariantColor')}  onChange={v => setCV('onSurfaceVariantColor', v)} />
             </div>
 
             <h3 className="ts-section-title" style={{ marginTop: 20 }}>Borders</h3>
             <div className="ts-subsection">
               <h4>Outlines</h4>
-              <ColorRow label="Subtle border"  hint="Cards, dividers"     value={form.outlineVariantColor} onChange={v => set('outlineVariantColor', v)} />
-              <ColorRow label="Border"         hint="Inputs, strong lines" value={form.outlineColor}        onChange={v => set('outlineColor', v)} />
+              <ColorRow label="Subtle border" hint="Cards, dividers"      value={cv('outlineVariantColor')} onChange={v => setCV('outlineVariantColor', v)} />
+              <ColorRow label="Border"        hint="Inputs, strong lines" value={cv('outlineColor')}        onChange={v => setCV('outlineColor', v)} />
             </div>
           </section>
 
           {/* ── TYPOGRAPHY ─────────────────────────── */}
           <section className="ts-section" id={SECTION_IDS.Typography}>
-            <h3 className="ts-section-title">Typography</h3>
+            <h3 className="ts-section-title">
+              Typography
+              <span className="ts-shared-badge">Shared</span>
+            </h3>
             <SelectRow label="Body font"    value={form.fontFamily}        options={FONT_OPTIONS}  onChange={v => set('fontFamily', v)} />
             <SelectRow
               label="Heading font"
@@ -426,65 +541,88 @@ export default function ThemeStudioSection() {
 
           {/* ── SHAPES & LAYOUT ────────────────────── */}
           <section className="ts-section" id={SECTION_IDS.Shapes}>
-            <h3 className="ts-section-title">Shapes &amp; Layout</h3>
-            <SliderRow label="Card radius"   value={form.cardRadius ?? 24}  min={0} max={32} unit="px"  onChange={v => set('cardRadius', v)} />
-            <SliderRow label="Button radius" hint="50 = pill"  value={form.buttonRadius ?? 50} min={0} max={50} unit="px"  onChange={v => set('buttonRadius', v)} />
-            <SliderRow label="Input radius"  value={form.inputRadius ?? 8}  min={0} max={20} unit="px"  onChange={v => set('inputRadius', v)} />
-            <SelectRow label="Card shadow"   value={form.cardShadow || 'sm'} options={SHADOW_OPTIONS}   onChange={v => set('cardShadow', v)} />
+            <h3 className="ts-section-title">
+              Shapes &amp; Layout
+              <span className="ts-shared-badge">Shared</span>
+            </h3>
+            <SliderRow label="Card radius"   value={form.cardRadius ?? 24}    min={0} max={32} unit="px" onChange={v => set('cardRadius', v)} />
+            <SliderRow label="Button radius" hint="50 = pill" value={form.buttonRadius ?? 50} min={0} max={50} unit="px" onChange={v => set('buttonRadius', v)} />
+            <SliderRow label="Input radius"  value={form.inputRadius ?? 8}    min={0} max={20} unit="px" onChange={v => set('inputRadius', v)} />
+            <SelectRow label="Card shadow"   value={form.cardShadow || 'sm'}  options={SHADOW_OPTIONS} onChange={v => set('cardShadow', v)} />
           </section>
 
           {/* ── TASK STATES ────────────────────────── */}
           <section className="ts-section" id={SECTION_IDS.Tasks}>
-            <h3 className="ts-section-title">Task States</h3>
-            <p className="ts-section-hint">Override colors for specific checklist states. Blank color fields use the app defaults.</p>
+            <h3 className="ts-section-title">
+              Task States
+              <span className="ts-mode-indicator">
+                {modeTab === 'dark' ? '— Dark Mode' : '— Light Mode'}
+              </span>
+            </h3>
+            <p className="ts-section-hint">Override colors for specific checklist states. Use the Light / Dark toggle above to switch modes.</p>
 
             <div className="ts-subsection">
               <h4>Completed tasks</h4>
               <SliderRow
                 label="Opacity"
-                value={form.taskCompleted?.opacity ?? 0.55}
+                value={tf('taskCompleted').opacity ?? (modeTab === 'dark' ? 0.4 : 0.55)}
                 min={0.2} max={1} step={0.05}
-                onChange={v => setNested('taskCompleted', 'opacity', v)}
+                onChange={v => setTF('taskCompleted', 'opacity', v)}
               />
               <ColorRow
                 label="Background"
-                value={form.taskCompleted?.background || '#ffffff'}
-                onChange={v => setNested('taskCompleted', 'background', v === '#ffffff' ? '' : v)}
+                value={tf('taskCompleted').background || '#ffffff'}
+                onChange={v => setTF('taskCompleted', 'background', v === '#ffffff' ? '' : v)}
               />
             </div>
 
             <div className="ts-subsection">
-              <h4><span className="ts-state-dot" style={{ background: form.taskCritical?.border || '#ba1a1a' }} />Critical / Urgent</h4>
-              <ColorRow label="Background"    value={form.taskCritical?.background || '#fce8e6'} onChange={v => setNested('taskCritical', 'background', v)} />
-              <ColorRow label="Accent/Border" value={form.taskCritical?.border     || '#ba1a1a'} onChange={v => setNested('taskCritical', 'border', v)} />
-              <ColorRow label="Text"          value={form.taskCritical?.text       || '#ba1a1a'} onChange={v => setNested('taskCritical', 'text', v)} />
+              <h4>
+                <span className="ts-state-dot" style={{ background: tfv('taskCritical', 'border', '#ba1a1a', '#FF453A') }} />
+                Critical / Urgent
+              </h4>
+              <ColorRow label="Background"    value={tfv('taskCritical', 'background', '#fce8e6', '#3D1414')} onChange={v => setTF('taskCritical', 'background', v)} />
+              <ColorRow label="Accent/Border" value={tfv('taskCritical', 'border',     '#ba1a1a', '#FF453A')} onChange={v => setTF('taskCritical', 'border', v)} />
+              <ColorRow label="Text"          value={tfv('taskCritical', 'text',       '#ba1a1a', '#FF6B63')} onChange={v => setTF('taskCritical', 'text', v)} />
             </div>
 
             <div className="ts-subsection">
-              <h4><span className="ts-state-dot" style={{ background: form.taskInProgress?.border || '#1a73e8' }} />In-progress</h4>
-              <ColorRow label="Background"    value={form.taskInProgress?.background || '#e8f0fe'} onChange={v => setNested('taskInProgress', 'background', v)} />
-              <ColorRow label="Accent/Border" value={form.taskInProgress?.border     || '#1a73e8'} onChange={v => setNested('taskInProgress', 'border', v)} />
-              <ColorRow label="Text"          value={form.taskInProgress?.text       || '#1a73e8'} onChange={v => setNested('taskInProgress', 'text', v)} />
+              <h4>
+                <span className="ts-state-dot" style={{ background: tfv('taskInProgress', 'border', '#1a73e8', '#0A84FF') }} />
+                In-progress
+              </h4>
+              <ColorRow label="Background"    value={tfv('taskInProgress', 'background', '#e8f0fe', '#0D1F3A')} onChange={v => setTF('taskInProgress', 'background', v)} />
+              <ColorRow label="Accent/Border" value={tfv('taskInProgress', 'border',     '#1a73e8', '#0A84FF')} onChange={v => setTF('taskInProgress', 'border', v)} />
+              <ColorRow label="Text"          value={tfv('taskInProgress', 'text',       '#1a73e8', '#60A5FA')} onChange={v => setTF('taskInProgress', 'text', v)} />
             </div>
 
             <div className="ts-subsection">
-              <h4><span className="ts-state-dot" style={{ background: form.taskWarning?.border || '#f59e0b' }} />Warning</h4>
-              <ColorRow label="Background"    value={form.taskWarning?.background || '#fff8e1'} onChange={v => setNested('taskWarning', 'background', v)} />
-              <ColorRow label="Accent/Border" value={form.taskWarning?.border     || '#f59e0b'} onChange={v => setNested('taskWarning', 'border', v)} />
-              <ColorRow label="Text"          value={form.taskWarning?.text       || '#8a6400'} onChange={v => setNested('taskWarning', 'text', v)} />
+              <h4>
+                <span className="ts-state-dot" style={{ background: tfv('taskWarning', 'border', '#f59e0b', '#FF9F0A') }} />
+                Warning
+              </h4>
+              <ColorRow label="Background"    value={tfv('taskWarning', 'background', '#fff8e1', '#3D2800')} onChange={v => setTF('taskWarning', 'background', v)} />
+              <ColorRow label="Accent/Border" value={tfv('taskWarning', 'border',     '#f59e0b', '#FF9F0A')} onChange={v => setTF('taskWarning', 'border', v)} />
+              <ColorRow label="Text"          value={tfv('taskWarning', 'text',       '#8a6400', '#FF9F0A')} onChange={v => setTF('taskWarning', 'text', v)} />
             </div>
 
             <div className="ts-subsection">
-              <h4><span className="ts-state-dot" style={{ background: form.taskSuccess?.border || '#34a853' }} />Success</h4>
-              <ColorRow label="Background"    value={form.taskSuccess?.background || '#e6f4ea'} onChange={v => setNested('taskSuccess', 'background', v)} />
-              <ColorRow label="Accent/Border" value={form.taskSuccess?.border     || '#34a853'} onChange={v => setNested('taskSuccess', 'border', v)} />
-              <ColorRow label="Text"          value={form.taskSuccess?.text       || '#137333'} onChange={v => setNested('taskSuccess', 'text', v)} />
+              <h4>
+                <span className="ts-state-dot" style={{ background: tfv('taskSuccess', 'border', '#34a853', '#30D158') }} />
+                Success
+              </h4>
+              <ColorRow label="Background"    value={tfv('taskSuccess', 'background', '#e6f4ea', '#0D3020')} onChange={v => setTF('taskSuccess', 'background', v)} />
+              <ColorRow label="Accent/Border" value={tfv('taskSuccess', 'border',     '#34a853', '#30D158')} onChange={v => setTF('taskSuccess', 'border', v)} />
+              <ColorRow label="Text"          value={tfv('taskSuccess', 'text',       '#137333', '#30D158')} onChange={v => setTF('taskSuccess', 'text', v)} />
             </div>
 
             <div className="ts-subsection">
-              <h4><span className="ts-state-dot" style={{ background: form.taskPending?.border || '#888888' }} />Pending (optional override)</h4>
-              <ColorRow label="Background"    value={form.taskPending?.background || '#f5f5f5'} onChange={v => setNested('taskPending', 'background', v === '#f5f5f5' ? '' : v)} />
-              <ColorRow label="Accent/Border" value={form.taskPending?.border     || '#888888'} onChange={v => setNested('taskPending', 'border', v === '#888888' ? '' : v)} />
+              <h4>
+                <span className="ts-state-dot" style={{ background: tfv('taskPending', 'border', '#888888', '#3A3A3C') }} />
+                Pending (optional override)
+              </h4>
+              <ColorRow label="Background"    value={tf('taskPending').background || '#f5f5f5'} onChange={v => setTF('taskPending', 'background', v === '#f5f5f5' ? '' : v)} />
+              <ColorRow label="Accent/Border" value={tf('taskPending').border     || '#888888'} onChange={v => setTF('taskPending', 'border', v === '#888888' ? '' : v)} />
             </div>
           </section>
 
@@ -511,8 +649,8 @@ export default function ThemeStudioSection() {
                 >
                   <div className="ts-preset-card-header">
                     <div className="ts-preset-swatches">
-                      {preset.swatch.map((c, i) => (
-                        <span key={i} className="ts-preset-swatch" style={{ background: c }} />
+                      {preset.swatch.map((sw, i) => (
+                        <span key={i} className="ts-preset-swatch" style={{ background: sw }} />
                       ))}
                     </div>
                     <span className={`ts-preset-mode ts-preset-mode--${preset.mode || 'light'}`}>
@@ -540,8 +678,8 @@ export default function ThemeStudioSection() {
                 >
                   <div className="ts-preset-card-header">
                     <div className="ts-preset-swatches">
-                      {preset.swatch.map((c, i) => (
-                        <span key={i} className="ts-preset-swatch" style={{ background: c }} />
+                      {preset.swatch.map((sw, i) => (
+                        <span key={i} className="ts-preset-swatch" style={{ background: sw }} />
                       ))}
                     </div>
                     <span className={`ts-preset-mode ts-preset-mode--${preset.mode || 'light'}`}>
@@ -550,6 +688,9 @@ export default function ThemeStudioSection() {
                   </div>
                   <span className="ts-preset-card-name">{preset.name}</span>
                   <span className="ts-preset-card-desc">{preset.description}</span>
+                  {preset.dark && (
+                    <span className="ts-preset-mode ts-preset-mode--dark" style={{ marginTop: 2 }}>L+D</span>
+                  )}
                 </button>
               ))}
             </div>
@@ -624,9 +765,9 @@ export default function ThemeStudioSection() {
 
         </div>
 
-        {/* Preview column — shows hovered preset or current draft */}
+        {/* Preview column — shows hovered preset or current draft in the active mode */}
         <div className="ts-preview-col">
-          <ThemePreview theme={hoveredPreset ? { ...DEFAULT_THEME, ...hoveredPreset } : form} />
+          <ThemePreview theme={previewTheme} isDark={modeTab === 'dark'} />
         </div>
       </div>
     </div>

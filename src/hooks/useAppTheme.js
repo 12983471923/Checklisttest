@@ -34,12 +34,28 @@ export function buildThemeCSS(theme, scopeSelector = '.frotask-app') {
   const lh     = clamp(theme.lineHeight   ?? 1.6, 1.2, 2.2, 1.6);
   const ls     = clamp(theme.letterSpacing ?? 0,   0, 0.1,   0);
 
-  // All declarations (CSS variables + typography) reused in both light and
-  // dark mode blocks. Filtered so invalid/missing values emit nothing.
-  const decls = [
-    `  --ft-primary: ${isHex(theme.primaryColor)   ? theme.primaryColor   : '#000000'};`,
-    `  --ft-on-primary: ${isHex(theme.onPrimaryColor) ? theme.onPrimaryColor : '#ffffff'};`,
+  // Accent, structural and typography declarations — applied in both light and
+  // dark mode so radii and fonts remain consistent across modes.
+  // NOTE: --ft-primary and --ft-on-primary are intentionally excluded here so
+  // dark-mode shell variables (frotask-shell.css) control heading/text colours.
+  const accentDecls = [
+    `  --ft-card-radius: ${cardR}px;`,
+    `  --ft-btn-radius: ${btnCSS};`,
+    `  --ft-input-radius: ${inpR}px;`,
+    `  --ft-shell-shadow: ${shadow};`,
 
+    ...(theme.fontFamily ? [`  font-family: ${theme.fontFamily};`] : []),
+    ...(theme.fontSize   ? [`  font-size: ${theme.fontSize}px;`]   : []),
+    `  line-height: ${lh};`,
+    ...(ls > 0           ? [`  letter-spacing: ${ls}em;`]          : []),
+  ].filter(Boolean);
+
+  // Surface, background, text and brand colour declarations — light scope only.
+  // Dark mode shell variables in frotask-shell.css provide the dark palette;
+  // re-emitting these here would override them with light-theme colours.
+  const surfaceDecls = [
+    ...(isHex(theme.primaryColor)             ? [`  --ft-primary: ${theme.primaryColor};`]                                     : []),
+    ...(isHex(theme.onPrimaryColor)           ? [`  --ft-on-primary: ${theme.onPrimaryColor};`]                               : []),
     ...(isHex(theme.backgroundColor)         ? [`  --ft-background: ${theme.backgroundColor};`]                               : []),
     ...(isHex(theme.surfaceColor)            ? [`  --ft-surface: ${theme.surfaceColor};`,
                                                `  --ft-surface-container-lowest: ${theme.surfaceColor};`]                      : []),
@@ -54,27 +70,58 @@ export function buildThemeCSS(theme, scopeSelector = '.frotask-app') {
     ...(isHex(theme.outlineVariantColor)     ? [`  --ft-outline-variant: ${theme.outlineVariantColor};`]                       : []),
     ...(isHex(theme.outlineColor)            ? [`  --ft-outline: ${theme.outlineColor};`]                                      : []),
     ...(isHex(theme.errorColor)              ? [`  --ft-error: ${theme.errorColor};`]                                          : []),
-
-    `  --ft-card-radius: ${cardR}px;`,
-    `  --ft-btn-radius: ${btnCSS};`,
-    `  --ft-input-radius: ${inpR}px;`,
-    `  --ft-shell-shadow: ${shadow};`,
-
-    ...(theme.fontFamily ? [`  font-family: ${theme.fontFamily};`] : []),
-    ...(theme.fontSize   ? [`  font-size: ${theme.fontSize}px;`]   : []),
-    `  line-height: ${lh};`,
-    ...(ls > 0           ? [`  letter-spacing: ${ls}em;`]          : []),
   ].filter(Boolean);
+
+  const decls = [...accentDecls, ...surfaceDecls];
 
   const lines = [
     `${scopeSelector} {`, ...decls, `}`,
   ];
 
-  // Dark-mode override: re-emit same declarations under the higher-specificity
-  // dark selector so custom theme values win over frotask-shell.css defaults.
-  // Not needed for the preview scope since it is always isolated.
+  // Dark-mode override: emit accent/structural decls AND any custom dark surface
+  // tokens stored in theme.dark. When theme.dark is absent the dark palette falls
+  // back to frotask-shell.css; when present it fully controls dark colours.
   if (scopeSelector === '.frotask-app') {
-    lines.push(`[data-theme="dark"] .frotask-app {`, ...decls, `}`);
+    const dk = theme.dark;
+    const darkSurfaceDecls = dk ? [
+      ...(isHex(dk.primaryColor)             ? [`  --ft-primary: ${dk.primaryColor};`]                                      : []),
+      ...(isHex(dk.onPrimaryColor)           ? [`  --ft-on-primary: ${dk.onPrimaryColor};`]                                : []),
+      ...(isHex(dk.backgroundColor)         ? [`  --ft-background: ${dk.backgroundColor};`,
+                                               `  --ft-surface-container-lowest: ${dk.backgroundColor};`]                  : []),
+      ...(isHex(dk.surfaceColor)            ? [`  --ft-surface: ${dk.surfaceColor};`]                                       : []),
+      ...(isHex(dk.surfaceContainerColor)   ? [`  --ft-surface-container-low: ${dk.surfaceContainerColor};`,
+                                               `  --ft-surface-container: ${dk.surfaceContainerColor};`,
+                                               `  --ft-surface-variant: ${dk.surfaceContainerColor};`]                     : []),
+      ...(isHex(dk.surfaceContainerHighColor) ? [`  --ft-surface-container-high: ${dk.surfaceContainerHighColor};`]        : []),
+      ...(isHex(dk.onSurfaceColor)          ? [`  --ft-on-surface: ${dk.onSurfaceColor};`]                                  : []),
+      ...(isHex(dk.onSurfaceVariantColor)   ? [`  --ft-on-surface-variant: ${dk.onSurfaceVariantColor};`]                  : []),
+      ...(isHex(dk.secondaryColor)          ? [`  --ft-secondary: ${dk.secondaryColor};`]                                   : []),
+      ...(isHex(dk.outlineVariantColor)     ? [`  --ft-outline-variant: ${dk.outlineVariantColor};`]                        : []),
+      ...(isHex(dk.outlineColor)            ? [`  --ft-outline: ${dk.outlineColor};`]                                       : []),
+      ...(isHex(dk.errorColor)              ? [`  --ft-error: ${dk.errorColor};`]                                           : []),
+    ].filter(Boolean) : [];
+
+    lines.push(`[data-theme="dark"] .frotask-app {`, ...accentDecls, ...darkSurfaceDecls, `}`);
+
+    // Dark task state overrides
+    if (dk) {
+      const addDarkTask = (cls, t) => {
+        if (!t) return;
+        const r = [
+          ...(t.opacity !== undefined ? [`  opacity: ${t.opacity};`]                              : []),
+          ...(isHex(t.background)     ? [`  background: ${t.background} !important;`]            : []),
+          ...(isHex(t.border)         ? [`  border-left: 3px solid ${t.border} !important;`]     : []),
+          ...(isHex(t.text)           ? [`  color: ${t.text} !important;`]                        : []),
+        ];
+        if (r.length) lines.push(`[data-theme="dark"] .frotask-app .ft-task-row.${cls} {`, ...r, `}`);
+      };
+      addDarkTask('is-complete',    { ...dk.taskCompleted, border: undefined });
+      addDarkTask('is-critical',    dk.taskCritical);
+      addDarkTask('is-in-progress', dk.taskInProgress);
+      addDarkTask('is-pending',     dk.taskPending);
+      addDarkTask('is-warning',     dk.taskWarning);
+      addDarkTask('is-success',     dk.taskSuccess);
+    }
   }
 
   // Heading font (only when separate from body font)

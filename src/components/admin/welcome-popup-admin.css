@@ -12,6 +12,12 @@
   box-sizing: border-box;
 }
 
+[data-theme="dark"] .welcome-popup-box {
+  background: var(--ft-surface, #1F2937);
+  color: var(--ft-on-surface, #F9FAFB);
+  border: 1px solid var(--ft-outline-variant, #374151);
+}
+
 .wp-shadow-sm {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 }

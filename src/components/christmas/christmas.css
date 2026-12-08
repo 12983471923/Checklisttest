@@ -1,4 +1,4 @@
-/* ── Christmas Decorations ─────────────────────────────────────── */
+/* ── Christmas Layer Shell ─────────────────────────────────────── */
 
 .xmas-layer {
   position: fixed;
@@ -8,88 +8,125 @@
   overflow: hidden;
 }
 
-/* ── String of lights ────────────────────────────────────────── */
-.xmas-lights-strip {
-  position: absolute;
-  top: var(--ft-topbar-height, 64px);
-  left: 0;
-  right: 0;
-  height: 14px;
-  background:
-    radial-gradient(ellipse 5px 8px at 10px 11px, #cc2244 100%, transparent 100%),
-    radial-gradient(ellipse 5px 8px at 30px 11px, #2a8060 100%, transparent 100%),
-    radial-gradient(ellipse 5px 8px at 50px 11px, #c8a830 100%, transparent 100%),
-    radial-gradient(ellipse 5px 8px at 70px 11px, #3a7fa8 100%, transparent 100%),
-    radial-gradient(ellipse 5px 8px at 90px 11px, #cc2244 100%, transparent 100%),
-    radial-gradient(ellipse 5px 8px at 110px 11px, #2a8060 100%, transparent 100%),
-    radial-gradient(ellipse 5px 8px at 130px 11px, #c8a830 100%, transparent 100%),
-    linear-gradient(rgba(100, 65, 20, 0.28) 1px, transparent 1px);
-  background-size:
-    140px 14px, 140px 14px, 140px 14px, 140px 14px,
-    140px 14px, 140px 14px, 140px 14px,
-    100% 1px;
-  background-repeat: repeat-x;
-  background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0;
-}
-
-/* Subtle mode: no lights strip */
-.xmas-intensity--subtle .xmas-lights-strip {
-  display: none;
-}
-
-/* Festive: animated glow */
-.xmas-intensity--festive .xmas-lights-strip {
-  animation: xmas-lights-glow 2.8s ease-in-out infinite alternate;
-}
-
-@keyframes xmas-lights-glow {
-  from { opacity: 0.70; }
-  to   { opacity: 1.00; }
-}
-
-/* ── Snowflakes ───────────────────────────────────────────────── */
+/* ── Snowfall particles (subtle CSS circles) ─────────────────────── */
 .xmas-flake {
   position: absolute;
-  top: -20px;
+  top: -6px;
+  border-radius: 50%;
   user-select: none;
-  line-height: 1;
   animation: xmas-snow-fall linear infinite;
   will-change: transform;
 }
 
 @keyframes xmas-snow-fall {
-  0%   { transform: translateY(0) translateX(0)   rotate(0deg);   opacity: 0; }
-  6%   { opacity: 1; }
-  50%  { transform: translateY(48vh) translateX(14px) rotate(180deg); }
-  94%  { opacity: 1; }
-  100% { transform: translateY(102vh) translateX(0)  rotate(360deg); opacity: 0; }
+  0%   { transform: translateY(0) translateX(0);       opacity: 0;   }
+  8%   { opacity: 1;   }
+  92%  { opacity: 0.5; }
+  100% { transform: translateY(102vh) translateX(10px); opacity: 0;   }
 }
 
-.xmas-intensity--subtle  .xmas-flake { color: rgba(210, 230, 255, 0.45); }
-.xmas-intensity--normal  .xmas-flake { color: rgba(220, 235, 255, 0.60); }
-.xmas-intensity--festive .xmas-flake { color: rgba(230, 240, 255, 0.78); }
+.xmas-intensity--normal  .xmas-flake { background: rgba(255, 252, 248, 0.28); }
+.xmas-intensity--festive .xmas-flake { background: rgba(255, 252, 248, 0.38); }
 
-/* ── Subtle topbar accent (no lights in subtle mode) ─────────── */
-[data-xmas="subtle"] .frotask-topbar {
-  box-shadow: inset 0 -2px 0 rgba(42, 128, 96, 0.22);
+/* ═══════════════════════════════════════════════════════════════════
+   LUXURY NORDIC CHRISTMAS DASHBOARD
+   All rules below fire whenever Christmas decorations are active.
+   They work with the Christmas Luxe preset palette:
+     --ft-primary       = deep forest green  (#1a4d2e light / gold dark)
+     --ft-secondary     = champagne gold     (#c8972a)
+     --ft-on-primary    = warm ivory         (#ffffff)
+     --ft-surface-*     = warm ivory tiers
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 1. FROTASK brand — Christmas Edition label ─────────────────── */
+[data-xmas] .app-nav-brand::after {
+  content: '✦  Christmas Edition';
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ft-secondary);
+  opacity: 0.80;
+  margin-top: 4px;
+  padding-left: 10px;
 }
 
-/* ── Festive card shimmer ─────────────────────────────────────── */
+/* ── 2. Sidebar — warm depth gradient ───────────────────────────── */
+[data-xmas] .frotask-app .app-nav-sidebar {
+  background: linear-gradient(
+    180deg,
+    var(--ft-surface-container-high) 0%,
+    var(--ft-surface-container-lowest) 45%,
+    var(--ft-surface-container) 100%
+  );
+}
+
+/* Subtle champagne gold divider above action buttons */
+[data-xmas] .frotask-app .app-nav-footer::before {
+  content: '';
+  display: block;
+  height: 1px;
+  margin-bottom: 16px;
+  background: linear-gradient(90deg, transparent, var(--ft-secondary), transparent);
+  opacity: 0.20;
+}
+
+/* ── 3. Active navigation item — full forest green with gold accent */
+[data-xmas] .frotask-app .app-nav-link.is-active {
+  background: var(--ft-primary);
+  color: var(--ft-on-primary);
+  border-right: none;
+  /* Gold left accent via inset shadow — no padding adjustment needed */
+  box-shadow: inset 3px 0 0 var(--ft-secondary);
+}
+
+[data-xmas] .frotask-app .app-nav-link.is-active .material-symbols-outlined {
+  color: var(--ft-on-primary);
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+/* ── 4. Top bar — champagne gold bottom border ──────────────────── */
+[data-xmas] .frotask-app .app-top-bar {
+  border-bottom: 2px solid var(--ft-secondary);
+}
+
+/* ── 5. Cards — ultra-subtle warm gold ring ─────────────────────── */
+[data-xmas] .frotask-app .ft-card {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05),
+              0 0 0 1px rgba(200, 150, 42, 0.07);
+}
+
+/* ── 6. Progress bar — champagne gold ───────────────────────────── */
+[data-xmas] .frotask-app .frotask-checklist-progress-fill {
+  background: var(--ft-secondary) !important;
+}
+
+[data-xmas] .frotask-app .frotask-checklist-progress-label {
+  color: var(--ft-secondary) !important;
+}
+
+/* ── 7. Profile avatar — gold ring ──────────────────────────────── */
+[data-xmas] .frotask-app .app-top-bar-avatar {
+  border-color: var(--ft-secondary);
+}
+
+/* ── 8. FESTIVE intensity extras ────────────────────────────────── */
+/* Warm shimmer on cards */
 [data-xmas="festive"] .frotask-app .ft-card {
-  box-shadow:
-    var(--ft-shell-shadow, 0 2px 10px rgba(0, 0, 0, 0.06)),
-    0 0 0 1px rgba(200, 168, 48, 0.09);
+  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.07),
+              0 0 0 1px rgba(200, 150, 42, 0.12);
 }
 
-/* ── Progress bar festive stripe ─────────────────────────────── */
-[data-xmas="festive"] .frotask-app .frotask-progress-bar-fill {
+/* Refined diagonal stripe on progress fill */
+[data-xmas="festive"] .frotask-app .frotask-checklist-progress-fill {
   background-image: repeating-linear-gradient(
     45deg,
     transparent,
-    transparent 8px,
-    rgba(255, 255, 255, 0.12) 8px,
-    rgba(255, 255, 255, 0.12) 16px
-  );
+    transparent 10px,
+    rgba(255, 255, 255, 0.10) 10px,
+    rgba(255, 255, 255, 0.10) 20px
+  ) !important;
 }
 
 /* Respect prefers-reduced-motion */

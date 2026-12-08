@@ -2,14 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { subscribeAppTheme } from '../../firebase/appTheme';
 import './christmas.css';
 
-const SNOW_COUNTS = { subtle: 12, normal: 25, festive: 50 };
+const SNOW_COUNTS = { subtle: 0, normal: 10, festive: 20 };
 
 function getFlakeStyle(i, total) {
+  const size = 2 + Math.floor((i * 1.7) % 3); // 2–4 px
   return {
-    left: `${((i * 100) / total + i * 3.7) % 98}%`,
-    animationDelay: `${(i * 1.37) % 10}s`,
-    animationDuration: `${(8 + (i * 0.73) % 8).toFixed(1)}s`,
-    fontSize: `${10 + Math.floor((i * 2.3) % 8)}px`,
+    left: `${((i * 100) / total + i * 4.1) % 96}%`,
+    animationDelay: `${(i * 2.5) % 20}s`,
+    animationDuration: `${(22 + (i * 1.1) % 14).toFixed(1)}s`,
+    width: `${size}px`,
+    height: `${size}px`,
   };
 }
 
@@ -37,14 +39,15 @@ export default function ChristmasDecorations() {
 
   if (!xmas.enabled) return null;
 
-  const count = SNOW_COUNTS[xmas.intensity] ?? 12;
-  const flakes = Array.from({ length: count }, (_, i) => getFlakeStyle(i, count));
+  const count = SNOW_COUNTS[xmas.intensity] ?? 0;
+  const flakes = count > 0
+    ? Array.from({ length: count }, (_, i) => getFlakeStyle(i, count))
+    : [];
 
   return (
     <div className={`xmas-layer xmas-intensity--${xmas.intensity}`} aria-hidden="true">
-      <div className="xmas-lights-strip" />
       {flakes.map((style, i) => (
-        <div key={i} className="xmas-flake" style={style}>❄</div>
+        <div key={i} className="xmas-flake" style={style} />
       ))}
     </div>
   );

@@ -48,22 +48,107 @@
 }
 
 [data-theme="dark"] .frotask-app {
-  --ft-background: #121212;
-  --ft-surface: #1e1e1e;
-  --ft-surface-container-low: #1a1a1a;
-  --ft-surface-container-lowest: #161616;
-  --ft-surface-container: #2a2a2a;
-  --ft-surface-container-high: #333333;
-  --ft-surface-variant: #2c2c2c;
-  --ft-outline-variant: #444444;
-  --ft-outline: #8e8e93;
-  --ft-primary: #ffffff;
-  --ft-on-primary: #000000;
-  --ft-on-surface: #f0f1f1;
-  --ft-on-surface-variant: #aeaeb2;
-  --ft-secondary: #aeaeb2;
-  --ft-primary-fixed-dim: #5e5e5e;
-  --ft-shell-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --ft-background: #171717;
+  --ft-surface: #242426;
+  --ft-surface-container-low: #1C1C1E;
+  --ft-surface-container-lowest: #171717;
+  --ft-surface-container: #2C2C2E;
+  --ft-surface-container-high: #353538;
+  --ft-surface-variant: #2C2C2E;
+  --ft-outline-variant: rgba(255, 255, 255, 0.09);
+  --ft-outline: rgba(255, 255, 255, 0.15);
+  --ft-primary: #F5F5F7;
+  --ft-on-primary: #1C1C1E;
+  --ft-on-surface: #F5F5F7;
+  --ft-on-surface-variant: #D1D1D6;
+  --ft-secondary: #AEAEB2;
+  --ft-primary-fixed-dim: #3A3A3C;
+  --ft-error: #FF453A;
+  --ft-error-container: rgba(255, 69, 58, 0.12);
+  --ft-shell-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Dark mode — sidebar nav */
+[data-theme="dark"] .frotask-app .app-nav-link.is-active {
+  background: rgba(255, 255, 255, 0.07);
+  border-right-color: #0A84FF;
+  color: #F5F5F7;
+}
+
+[data-theme="dark"] .frotask-app .app-nav-link:hover:not(.is-active) {
+  background: rgba(255, 255, 255, 0.05);
+  color: #F5F5F7;
+}
+
+[data-theme="dark"] .frotask-app .app-nav-new-handover {
+  background: var(--ft-primary, #0A84FF);
+  color: var(--ft-on-primary, #FFFFFF);
+}
+
+[data-theme="dark"] .frotask-app .app-nav-new-handover:hover {
+  opacity: 0.85;
+}
+
+/* Dark mode — progress bar */
+[data-theme="dark"] .frotask-app .frotask-checklist-progress-fill {
+  background: #0A84FF;
+}
+
+/* Dark mode — task cards */
+[data-theme="dark"] .frotask-app .task-card {
+  box-shadow: none;
+}
+
+[data-theme="dark"] .frotask-app .task-card:hover {
+  background: #2C2C2E;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+}
+
+[data-theme="dark"] .frotask-app .task-card.task-critical {
+  background: rgba(255, 69, 58, 0.06);
+  box-shadow: inset 3px 0 0 #FF453A;
+}
+
+[data-theme="dark"] .frotask-app .task-card.is-in-progress {
+  background: rgba(10, 132, 255, 0.05);
+  box-shadow: inset 3px 0 0 #0A84FF;
+}
+
+[data-theme="dark"] .frotask-app .frotask-task-badge.is-critical {
+  background: rgba(255, 69, 58, 0.15);
+  color: #FF6B63;
+}
+
+/* Dark mode — primary CTA buttons */
+[data-theme="dark"] .frotask-app .ft-btn-primary {
+  background: #0A84FF;
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .frotask-app .ft-btn-outline {
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #F5F5F7;
+}
+
+[data-theme="dark"] .frotask-app .ft-date-input {
+  color: var(--ft-on-surface);
+  color-scheme: dark;
+}
+
+/* Dark mode — action buttons */
+[data-theme="dark"] .frotask-app .working-btn,
+[data-theme="dark"] .frotask-app .add-note-btn {
+  background: rgba(255, 255, 255, 0.07);
+  color: #AEAEB2;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .frotask-app .working-btn:hover:not(:disabled),
+[data-theme="dark"] .frotask-app .add-note-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #F5F5F7;
+  border-color: rgba(255, 255, 255, 0.15);
 }
 
 /* Navigation sidebar */
@@ -1118,6 +1203,14 @@
 .frotask-app ::-webkit-scrollbar-thumb {
   border-radius: 10px;
   background: #e5e5e7;
+}
+
+[data-theme="dark"] .frotask-app ::-webkit-scrollbar-track {
+  background: #171717;
+}
+
+[data-theme="dark"] .frotask-app ::-webkit-scrollbar-thumb {
+  background: #3A3A3C;
 }
 
 /* Top bar enhancements */
