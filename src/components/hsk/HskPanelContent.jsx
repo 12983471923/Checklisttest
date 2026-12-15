@@ -157,7 +157,10 @@ export default function HskPanelContent({
             <div className="hsk-alerts">
               <div className="hsk-panel-head">
                 <h4>Notification Center</h4>
-                <button type="button" onClick={markAllRead}>Mark all read</button>
+                <button type="button" className="hsk-mark-read-btn" onClick={markAllRead}>
+                  <span className="material-symbols-outlined" aria-hidden="true">done_all</span>
+                  Mark all read
+                </button>
               </div>
               {alerts.length === 0 && <p className="hsk-empty">No notifications.</p>}
               {alerts.map((a) => (

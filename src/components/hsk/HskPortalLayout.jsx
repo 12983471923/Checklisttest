@@ -82,12 +82,23 @@ export default function HskPortalLayout({
 
   if (isMobile) {
     return (
-      <HskMobilePortal
-        user={user}
-        role={role}
-        canManageRooms={canManageRooms}
-        isAdmin={isAdmin}
-      />
+      <>
+        <HskMobilePortal
+          user={user}
+          role={role}
+          canManageRooms={canManageRooms}
+          isAdmin={isAdmin}
+          onLogout={onLogout}
+          displayName={displayName}
+          isAdminView={isAdminView}
+          onSwitchToReception={onSwitchToReception}
+        />
+        <AnnouncementOverlay
+          announcements={annToShow}
+          onDismiss={annDismiss}
+          onAcknowledge={annAck}
+        />
+      </>
     );
   }
 

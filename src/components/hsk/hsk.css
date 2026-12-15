@@ -1,5 +1,22 @@
 /* Housekeeping (HSK) Portal */
 
+/* ── HSK Design Tokens ──────────────────────────────────────────── */
+.hsk-app--portal,
+.hsk-login-page {
+  --hsk-accent: #2d9e6b;
+  --hsk-accent-on: #ffffff;
+  --hsk-accent-muted: rgba(45, 158, 107, 0.09);
+  --hsk-accent-border: rgba(45, 158, 107, 0.20);
+}
+
+[data-theme="dark"] .hsk-app--portal,
+[data-theme="dark"] .hsk-login-page {
+  --hsk-accent: #38c77a;
+  --hsk-accent-on: #0a2718;
+  --hsk-accent-muted: rgba(56, 199, 122, 0.13);
+  --hsk-accent-border: rgba(56, 199, 122, 0.24);
+}
+
 .hsk-app {
   min-height: 100vh;
   background: var(--ft-background);
@@ -309,7 +326,9 @@
 .hsk-panel-head h3,
 .hsk-panel-head h4 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .hsk-badge {
@@ -329,10 +348,11 @@
 }
 
 .hsk-empty {
-  padding: 16px;
+  padding: 28px 20px;
   color: var(--ft-secondary);
   font-size: 0.875rem;
   text-align: center;
+  line-height: 1.55;
 }
 
 /* Hotel info */
@@ -576,6 +596,25 @@
   color: var(--ft-on-surface);
 }
 
+/* Custom dropdown arrows for select elements */
+.hsk-request-form select,
+.hsk-room-form select,
+.hsk-room-filters select {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2360606b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px 14px;
+  padding-right: 34px;
+}
+
+[data-theme="dark"] .hsk-request-form select,
+[data-theme="dark"] .hsk-room-form select,
+[data-theme="dark"] .hsk-room-filters select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238e8e98' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+
 .hsk-request-form button,
 .hsk-room-form button,
 .hsk-filter-row button,
@@ -726,10 +765,21 @@
   width: 100%;
   margin-top: 8px;
   padding: 6px 8px;
+  padding-right: 32px;
   border-radius: 8px;
   border: 1px solid var(--ft-outline-variant);
   background: var(--ft-surface);
   color: var(--ft-on-surface);
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2360606b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 13px 13px;
+}
+
+[data-theme="dark"] .hsk-room-status-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238e8e98' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
 }
 
 .hsk-room-actions {
@@ -747,6 +797,44 @@
   font-size: 0.78rem;
   background: var(--ft-on-surface);
   color: var(--ft-surface);
+}
+
+/* Mark all read button */
+.hsk-mark-read-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border: 1px solid var(--ft-outline-variant);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ft-secondary);
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+  white-space: nowrap;
+}
+
+.hsk-mark-read-btn .material-symbols-outlined {
+  font-size: 14px;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+
+.hsk-mark-read-btn:hover:not(:disabled) {
+  background: var(--ft-surface-container-low);
+  color: var(--ft-on-surface);
+  border-color: transparent;
+}
+
+.hsk-mark-read-btn:active {
+  opacity: 0.75;
+}
+
+.hsk-mark-read-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Alerts */
@@ -833,17 +921,16 @@
   to { opacity: 1; transform: translateX(0); }
 }
 
-/* Login */
+/* Login -------------------------------------------------------------------- */
 .hsk-login-page {
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--ft-background);
+  background: var(--ios-bg, var(--ft-background));
   padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
-  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
-  color: var(--ft-on-surface);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif;
 }
 
 .hsk-login-wrap {
@@ -854,40 +941,71 @@
 }
 
 .hsk-login-card {
-  background: var(--ft-surface);
-  border: 1px solid var(--ft-outline-variant);
-  border-radius: var(--ft-card-radius);
-  box-shadow: var(--ft-shell-shadow);
-  padding: 48px 44px 40px;
+  background: var(--ios-card, var(--ft-surface));
+  border: 1px solid var(--ios-separator, var(--ft-outline-variant));
+  border-top: 3px solid var(--hsk-accent, #2d9e6b);
+  border-radius: 20px;
+  box-shadow: var(--ios-shadow);
+  padding: 44px 40px 36px;
   width: 100%;
   max-width: 400px;
   box-sizing: border-box;
 }
 
+/* ── Branding section ─────────────────────────────────────────────────────── */
 .hsk-login-header {
   text-align: center;
-  margin-bottom: 24px;
+  margin-bottom: 0;
+}
+
+.hsk-login-icon-badge {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 16px;
+  border-radius: 17px;
+  background: var(--hsk-accent, #2d9e6b);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px var(--hsk-accent-muted, rgba(45, 158, 107, 0.35));
+}
+
+.hsk-login-icon-badge .material-symbols-outlined {
+  font-size: 32px;
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
 
 .hsk-login-header img {
-  height: 48px;
-  margin-bottom: 12px;
+  height: 44px;
+  margin-bottom: 20px;
   object-fit: contain;
+  opacity: 0.9;
 }
 
 .hsk-login-header h1 {
-  font-size: 1.35rem;
+  font-size: 24px;
+  font-weight: 700;
   margin: 0;
-  color: var(--ft-on-surface);
-  letter-spacing: -0.02em;
+  color: var(--ios-label, var(--ft-on-surface));
+  letter-spacing: -0.5px;
 }
 
 .hsk-login-header p {
-  margin: 4px 0 0;
-  color: var(--ft-secondary);
-  font-size: 0.875rem;
+  margin: 5px 0 0;
+  color: var(--ios-secondary-label, var(--ft-secondary));
+  font-size: 14px;
+  letter-spacing: 0;
 }
 
+/* ── Divider ──────────────────────────────────────────────────────────────── */
+.hsk-login-divider {
+  height: 1px;
+  background: var(--ios-separator, var(--ft-outline-variant));
+  margin: 24px 0;
+}
+
+/* ── Form ─────────────────────────────────────────────────────────────────── */
 .hsk-login-form {
   display: flex;
   flex-direction: column;
@@ -896,28 +1014,31 @@
 
 .hsk-login-field label {
   display: block;
-  font-size: 0.8rem;
+  font-size: 13px;
   font-weight: 500;
-  color: var(--ft-secondary);
-  margin-bottom: 4px;
+  color: var(--ios-secondary-label, var(--ft-secondary));
+  margin-bottom: 6px;
+  letter-spacing: 0;
 }
 
 .hsk-login-field input {
   width: 100%;
-  padding: 12px 14px;
-  border: 1.5px solid var(--ft-outline-variant);
+  padding: 13px 15px;
+  border: 1.5px solid var(--ios-separator, var(--ft-outline-variant));
   border-radius: 10px;
-  font-size: 0.95rem;
+  font-size: 15px;
   box-sizing: border-box;
-  color: var(--ft-on-surface);
-  background: var(--ft-surface);
+  color: var(--ios-label, var(--ft-on-surface));
+  background: var(--ios-input-bg, var(--ft-surface));
   -webkit-appearance: none;
   appearance: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
 }
 
 .hsk-login-field input::placeholder {
-  color: var(--ft-secondary);
+  color: var(--ios-tertiary-label, var(--ft-secondary));
+  opacity: 0.7;
 }
 
 .hsk-login-field input:disabled {
@@ -926,37 +1047,40 @@
 }
 
 .hsk-login-field input.is-focused {
-  border-color: var(--ft-on-surface);
-  box-shadow: 0 0 0 3px var(--ft-surface-container-low);
-  background: var(--ft-surface);
+  border-color: var(--hsk-accent, #2d9e6b);
+  box-shadow: 0 0 0 3px var(--hsk-accent-muted, rgba(45, 158, 107, 0.09));
+  background: var(--ios-input-bg-focus, var(--ft-surface));
 }
 
 .hsk-login-field input:-webkit-autofill,
 .hsk-login-field input:-webkit-autofill:hover,
 .hsk-login-field input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 1000px var(--ft-surface) inset !important;
-  -webkit-text-fill-color: var(--ft-on-surface) !important;
-  caret-color: var(--ft-on-surface);
+  -webkit-box-shadow: 0 0 0 1000px var(--ios-input-bg, var(--ft-surface)) inset !important;
+  -webkit-text-fill-color: var(--ios-label, var(--ft-on-surface)) !important;
+  caret-color: var(--ios-label, var(--ft-on-surface));
   transition: background-color 9999s ease-out;
 }
 
 .hsk-login-submit {
-  margin-top: 4px;
+  margin-top: 8px;
   width: 100%;
   padding: 14px;
   border: none;
   border-radius: 10px;
-  background: var(--ft-primary);
-  color: var(--ft-on-primary);
-  font-size: 0.95rem;
+  background: var(--ios-primary-btn-bg, var(--ft-on-surface));
+  color: var(--ios-primary-btn-text, var(--ft-surface));
+  font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: background 0.15s ease, opacity 0.15s ease;
+  letter-spacing: -0.1px;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
 .hsk-login-submit:hover:not(:disabled) {
-  opacity: 0.88;
+  background: var(--ios-primary-btn-bg-hover, var(--ft-on-surface));
+  opacity: 0.9;
 }
 
 .hsk-login-submit:disabled {
@@ -964,23 +1088,25 @@
   cursor: not-allowed;
 }
 
+/* ── Secondary actions ────────────────────────────────────────────────────── */
 .hsk-login-back {
   margin-top: 12px;
   width: 100%;
   padding: 12px;
-  border: 1.5px solid var(--ft-outline-variant);
+  border: 1.5px solid var(--ios-separator, var(--ft-outline-variant));
   border-radius: 10px;
   background: transparent;
-  color: var(--ft-on-surface);
+  color: var(--ios-label, var(--ft-on-surface));
   cursor: pointer;
-  font-size: 0.875rem;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  font-size: 14px;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  transition: border-color 0.15s ease, background 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .hsk-login-back:hover:not(:disabled) {
-  background: var(--ft-surface-container-low);
-  border-color: transparent;
+  border-color: var(--ios-label, var(--ft-on-surface));
+  background: var(--ios-fill, var(--ft-surface-container-low));
 }
 
 .hsk-login-back:disabled {
@@ -988,14 +1114,62 @@
   cursor: not-allowed;
 }
 
-.hsk-login-error {
-  padding: 12px;
-  background: var(--ft-error-container);
-  border: 1px solid rgba(186, 26, 26, 0.3);
+/* ── Forgot password ──────────────────────────────────────────────────────── */
+.hsk-login-forgot {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px;
+  border: none;
+  background: none;
+  color: var(--ios-secondary-label, var(--ft-secondary));
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: center;
+  letter-spacing: -0.1px;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.15s ease;
+}
+
+.hsk-login-forgot:hover:not(:disabled) {
+  color: var(--ios-label, var(--ft-on-surface));
+}
+
+.hsk-login-forgot:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hsk-login-forgot-sent {
+  display: block;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--hsk-accent-muted, rgba(45, 158, 107, 0.09));
+  border: 1px solid var(--hsk-accent-border, rgba(45, 158, 107, 0.20));
   border-radius: 10px;
-  color: var(--ft-error);
-  font-size: 0.85rem;
-  margin-bottom: 12px;
+  color: var(--hsk-accent, #2d9e6b);
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.45;
+}
+
+[data-theme="dark"] .hsk-login-forgot-sent {
+  color: var(--hsk-accent, #38c77a);
+}
+
+/* ── Error / feedback ─────────────────────────────────────────────────────── */
+.hsk-login-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--ios-error-bg, var(--ft-error-container));
+  border: 1px solid var(--ios-error-border, rgba(186, 26, 26, 0.3));
+  border-radius: 10px;
+  color: var(--ios-error-text, var(--ft-error));
+  font-size: 13px;
+  margin-bottom: 16px;
   line-height: 1.45;
 }
 
@@ -1008,28 +1182,30 @@
 .hsk-login-disclaimer {
   margin-top: 20px;
   text-align: center;
-  font-size: 0.75rem;
-  color: var(--ft-secondary);
+  font-size: 12px;
+  color: var(--ios-tertiary-label, var(--ft-secondary));
   line-height: 1.5;
   max-width: 400px;
+  opacity: 0.65;
 }
 
 .hsk-portal-switch {
   margin-top: 16px;
   width: 100%;
   padding: 12px;
-  border: 1.5px solid var(--ft-outline-variant);
+  border: 1.5px solid var(--ios-separator, var(--ft-outline-variant));
   border-radius: 10px;
-  background: var(--ft-surface-container-low);
+  background: transparent;
   cursor: pointer;
-  font-size: 0.875rem;
-  color: var(--ft-on-surface);
+  font-size: 14px;
+  color: var(--ios-label, var(--ft-on-surface));
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
   transition: background 0.15s ease, border-color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .hsk-portal-switch:hover:not(:disabled) {
-  background: var(--ft-surface-container-high);
+  background: var(--ios-fill, var(--ft-surface-container-low));
   border-color: transparent;
 }
 
@@ -1563,8 +1739,8 @@
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: var(--ft-primary);
-  color: var(--ft-on-primary);
+  background: var(--hsk-accent, #2d9e6b);
+  color: #fff;
 }
 
 .hsk-nav-logo .material-symbols-outlined {
@@ -1636,11 +1812,11 @@
 }
 
 .hsk-nav-link.is-active {
-  border-left: 3px solid var(--ft-primary);
+  border-left: 3px solid var(--hsk-accent, #2d9e6b);
   padding-left: 13px;
-  background: var(--ft-surface-container);
-  color: var(--ft-primary);
-  font-weight: 700;
+  background: var(--hsk-accent-muted, rgba(45, 158, 107, 0.09));
+  color: var(--ft-on-surface);
+  font-weight: 600;
 }
 
 .hsk-nav-link.is-active .material-symbols-outlined {
@@ -1746,17 +1922,17 @@
 
 .hsk-nav-panel-header-title > .material-symbols-outlined {
   font-size: 22px;
-  color: var(--ft-primary);
-  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  color: var(--hsk-accent, #2d9e6b);
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
   flex-shrink: 0;
 }
 
 .hsk-nav-panel-header h2 {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: 1.45rem;
   font-weight: 700;
   color: var(--ft-on-surface);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
 }
 
 .hsk-nav-panel-header p {
@@ -1825,4 +2001,36 @@
   .hsk-header {
     padding: 0 0 12px;
   }
+}
+
+/* ── HSK Portal — Team Handover desktop enhancements ──────────────── */
+.hsk-app--portal .team-handover-form textarea {
+  background: var(--ft-surface);
+  border: 1.5px solid var(--ft-outline-variant);
+  border-radius: 10px;
+  font-size: 0.925rem;
+  line-height: 1.6;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hsk-app--portal .team-handover-form textarea:focus {
+  outline: none;
+  border-color: var(--hsk-accent, #2d9e6b);
+  box-shadow: 0 0 0 3px var(--hsk-accent-muted, rgba(45, 158, 107, 0.09));
+}
+
+.hsk-app--portal .team-handover-form-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: var(--ft-secondary);
+  margin-bottom: 4px;
+}
+
+/* ── HSK nav panel header — description subline ───────────────────── */
+.hsk-nav-panel-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }

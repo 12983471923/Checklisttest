@@ -33,7 +33,9 @@ export default function HskMessengerMobile({ user, role, onNewMessage, canManage
   const userId = user?.uid;
   const displayName = user?.displayName || user?.email || 'Staff';
   const peerLabel = role === 'housekeeping' ? 'Reception' : 'Housekeeping';
-  const peerIcon = role === 'housekeeping' ? '🛎️' : '🧹';
+  const peerIcon = role === 'housekeeping'
+    ? <span className="material-symbols-outlined">notifications</span>
+    : <span className="material-symbols-outlined">cleaning_services</span>;
 
   useEffect(() => subscribeMessages(setMessages), []);
   useEffect(() => subscribeTyping(setTypingUsers, userId), [userId]);
@@ -123,6 +125,7 @@ export default function HskMessengerMobile({ user, role, onNewMessage, canManage
       <div className="chat-ui">
         <header className="chat-inbox-header">
           <h2>Chats</h2>
+          <p className="chat-inbox-subtitle">Reception &amp; Housekeeping</p>
         </header>
         {canManage && (
           <HskMessageAdminControls

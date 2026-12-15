@@ -1,8 +1,182 @@
-import React from 'react';
+import React, { useState } from 'react';
 import TeamHandoverPanel from '../TeamHandoverPanel';
 import ShiftReportPanel from '../ShiftReportPanel';
 import WeatherWidget from '../WeatherWidget';
 import { getVisibleBreakfastItems, formatBreakfastPrice } from '../../firebase/database';
+import './friends-benefits.css';
+
+/* ── Scandic Friends data ─────────────────────────── */
+
+const LEVELS = [
+  { id: 'new',   name: 'New Friend',   range: '0 – 4,999 pts',              tier: 1 },
+  { id: 'good',  name: 'Good Friend',  range: '5,000 – 9,999 pts',          tier: 2 },
+  { id: 'close', name: 'Close Friend', range: '10,000 – 24,999 pts',        tier: 3 },
+  { id: 'dear',  name: 'Dear Friend',  range: '25,000 – 99,999 pts',        tier: 4 },
+  { id: 'loyal', name: 'Loyal Friend', range: '100,000 – 249,999 pts',      tier: 5 },
+  { id: 'true',  name: 'True Friend',  range: '250,000 – 399,999 pts',      tier: 6 },
+  { id: 'best',  name: 'Best Friend',  range: '400,000+ pts or 100 nights', tier: 7 },
+];
+
+const BENEFIT_GROUPS = ['Base Perks', 'Stay & Service', 'Points & Rewards', 'Exclusive Perks'];
+
+const BENEFITS = [
+  // Base Perks
+  { label: 'Friendly rates', group: 'Base Perks',
+    values: { new: 'check', good: 'check', close: 'check', dear: 'check', loyal: 'check', true: 'check', best: 'check' } },
+  { label: 'Weekend food discount', group: 'Base Perks',
+    values: { new: '10%', good: '15%', close: '15%', dear: '15%', loyal: '15%', true: '15%', best: '15%' } },
+  { label: 'Free kids mocktail', group: 'Base Perks',
+    values: { new: 'check', good: 'check', close: 'check', dear: 'check', loyal: 'check', true: 'check', best: 'check' } },
+  { label: 'Member-exclusive event invitations', group: 'Base Perks',
+    values: { new: 'check', good: 'check', close: 'check', dear: 'check', loyal: 'check', true: 'check', best: 'check' } },
+  { label: 'Partner deals and offerings', group: 'Base Perks',
+    values: { new: 'check', good: 'check', close: 'check', dear: 'check', loyal: 'check', true: 'check', best: 'check' } },
+  // Stay & Service
+  { label: 'Late checkout (1 hour)', group: 'Stay & Service', avail: true,
+    values: { new: null, good: null, close: 'check', dear: 'check', loyal: 'check', true: 'check', best: 'check' } },
+  { label: 'Restaurant voucher or extra points', group: 'Stay & Service',
+    values: { new: null, good: null, close: '€5 / 350 P', dear: '€7.5 / 500 P', loyal: '€10 / 650 P', true: '€15 / 1,000 P', best: '€20 / 1,250 P' } },
+  { label: 'Early check-in', group: 'Stay & Service', avail: true,
+    values: { new: null, good: null, close: null, dear: 'check', loyal: 'check', true: 'check', best: 'check' } },
+  { label: 'Free room upgrades', group: 'Stay & Service', avail: true,
+    values: { new: null, good: null, close: null, dear: null, loyal: 'check', true: 'check', best: 'check' } },
+  { label: '2-for-1 breakfast', group: 'Stay & Service',
+    values: { new: null, good: null, close: null, dear: null, loyal: 'check', true: null, best: null } },
+  { label: 'Free pet room', group: 'Stay & Service', avail: true,
+    values: { new: null, good: null, close: null, dear: null, loyal: 'check', true: 'check', best: 'check' } },
+  { label: '48-hour room guarantee', group: 'Stay & Service',
+    values: { new: null, good: null, close: null, dear: null, loyal: null, true: 'check', best: 'check' } },
+  { label: 'Free breakfast always', group: 'Stay & Service',
+    values: { new: null, good: null, close: null, dear: null, loyal: null, true: 'check', best: 'check' } },
+  { label: 'Priority support line', group: 'Stay & Service',
+    values: { new: null, good: null, close: null, dear: null, loyal: null, true: 'check', best: 'check' } },
+  // Points & Rewards
+  { label: 'Earn rate bonus', group: 'Points & Rewards',
+    values: { new: null, good: null, close: null, dear: '+25%', loyal: '+25%', true: '+50%', best: '+50%' } },
+  // Exclusive Perks
+  { label: 'Give away a Loyal Friend level', group: 'Exclusive Perks',
+    values: { new: null, good: null, close: null, dear: null, loyal: null, true: 'check', best: 'check' } },
+  { label: "Kid's Boost", group: 'Exclusive Perks',
+    values: { new: null, good: null, close: null, dear: null, loyal: null, true: null, best: 'check' } },
+  { label: 'Awesome gift', group: 'Exclusive Perks',
+    values: { new: null, good: null, close: null, dear: null, loyal: null, true: null, best: 'check' } },
+];
+
+function sfCell(val) {
+  if (!val) return <span className="sf-dash" aria-label="Not included">—</span>;
+  if (val === 'check') return <span className="sf-check" aria-label="Included">✓</span>;
+  return <span className="sf-val">{val}</span>;
+}
+
+function FriendsBenefitsPanel() {
+  const [selectedLevel, setSelectedLevel] = useState('all');
+  const activeLvl = LEVELS.find(l => l.id === selectedLevel);
+
+  return (
+    <div className="ft-page">
+      <PageHeader
+        label="Scandic Friends"
+        title="Friends Benefits"
+        subtitle="Explore Scandic Friends membership levels and their exclusive benefits."
+      />
+
+      <div className="sf-level-selector">
+        <button
+          type="button"
+          className={`sf-level-btn ${selectedLevel === 'all' ? 'is-active' : ''}`}
+          onClick={() => setSelectedLevel('all')}
+        >
+          All Levels
+        </button>
+        {LEVELS.map(lvl => (
+          <button
+            key={lvl.id}
+            type="button"
+            className={`sf-level-btn ${selectedLevel === lvl.id ? 'is-active' : ''}`}
+            onClick={() => setSelectedLevel(lvl.id)}
+          >
+            {lvl.name}
+          </button>
+        ))}
+      </div>
+
+      {selectedLevel === 'all' ? (
+        <div>
+          <div className="sf-table-scroll">
+            <table className="sf-table">
+              <thead>
+                <tr>
+                  <th>Benefit</th>
+                  {LEVELS.map(lvl => (
+                    <th key={lvl.id}>
+                      <span className="sf-th-name">{lvl.name}</span>
+                      <span className="sf-th-range">{lvl.range}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {BENEFITS.map(b => (
+                  <tr key={b.label}>
+                    <td>
+                      {b.label}
+                      {b.avail && <sup className="sf-avail-mark"> *</sup>}
+                    </td>
+                    {LEVELS.map(lvl => (
+                      <td key={lvl.id}>{sfCell(b.values[lvl.id])}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="sf-table-note">* Subject to availability.</p>
+        </div>
+      ) : (
+        <div>
+          <article className="ft-card" style={{ marginBottom: 0 }}>
+            <div className="sf-detail-head-inner">
+              <div>
+                <span className="ft-label-caps">Membership Level</span>
+                <h2 className="ft-card-title">{activeLvl.name}</h2>
+                <p className="sf-detail-range">{activeLvl.range}</p>
+              </div>
+              <div className="sf-tier-label">Tier {activeLvl.tier}</div>
+            </div>
+          </article>
+
+          <div className="sf-detail-benefits">
+            {BENEFIT_GROUPS.map(group => {
+              const rows = BENEFITS.filter(b => b.group === group && b.values[selectedLevel]);
+              if (rows.length === 0) return null;
+              return (
+                <div key={group}>
+                  <div className="sf-detail-group-label">{group}</div>
+                  {rows.map(b => {
+                    const val = b.values[selectedLevel];
+                    return (
+                      <div key={b.label} className="sf-detail-row">
+                        <span className="sf-check" style={{ width: 20, textAlign: 'center' }}>✓</span>
+                        <span className="sf-detail-row-label">
+                          {b.label}
+                          {b.avail && <sup className="sf-avail-mark"> *</sup>}
+                        </span>
+                        {val !== 'check' && (
+                          <span className="sf-detail-row-val">{val}</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+          <p className="sf-table-note">* Subject to availability.</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function PageHeader({ label, title, subtitle, showWeather = false }) {
   return (
@@ -529,6 +703,8 @@ export default function ReceptionPanels({
           initials={initials}
         />
       );
+    case 'friends-benefits':
+      return <FriendsBenefitsPanel />;
     default:
       return null;
   }

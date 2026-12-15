@@ -23,7 +23,7 @@ import {
   subscribeToPricingInfo,
   DEFAULT_PRICING,
 } from "./firebase/database";
-import { signOutUser } from "./firebase/auth";
+import { signOutUser, updateUserInitials } from "./firebase/auth";
 import { isAdminEmail } from "./config/admin";
 import { useAppTheme } from "./hooks/useAppTheme";
 import { useAnnouncements } from "./hooks/useAnnouncements";
@@ -203,6 +203,9 @@ function ChecklistApp({ userProfile, currentUser }) {
   const [showNoteModal, setShowNoteModal] = useState(null);
   const [noteText, setNoteText] = useState("");
   const [showInitialsModal, setShowInitialsModal] = useState(false);
+  const [initialsError, setInitialsError] = useState('');
+  const [initialsSaving, setInitialsSaving] = useState(false);
+  const [initialsSuccessMsg, setInitialsSuccessMsg] = useState(false);
   const [showDowntimeInfo, setShowDowntimeInfo] = useState(false);
   const [showHandoverModal, setShowHandoverModal] = useState(false);
   const [showHandoverFullscreen, setShowHandoverFullscreen] = useState(false);
@@ -378,6 +381,7 @@ function ChecklistApp({ userProfile, currentUser }) {
       { id: 'wake-up', icon: 'alarm_on', label: 'Wake-Up', widget: 'wakeup' },
       { id: 'handover', icon: 'history_edu', label: 'Handover Log', widgets: ['handover-daily', 'team-handovers'] },
       { id: 'shift-report', icon: 'assignment', label: 'Shift Report', always: true },
+      { id: 'friends-benefits', icon: 'card_membership', label: 'Friends Benefits', always: true },
     ];
     return items.filter((item) => {
       if (item.always) return true;
@@ -849,10 +853,12 @@ function ChecklistApp({ userProfile, currentUser }) {
               title="Change initials"
               onClick={() => {
                 setNewInitials(initials);
+                setInitialsError('');
+                setInitialsSaving(false);
                 setShowInitialsModal(true);
               }}
             >
-              {initials} <span className="ft-user-pill-role">Front Desk</span>
+              {initialsSuccessMsg ? '✓ Saved' : initials} <span className="ft-user-pill-role">Front Desk</span>
             </button>
             <button type="button" className="ft-top-link" onClick={handleLogout}>Log Out</button>
           </div>
@@ -1206,42 +1212,55 @@ function ChecklistApp({ userProfile, currentUser }) {
       {showInitialsModal && (
         <div
           className="info-modal-overlay"
-          onClick={() => setShowInitialsModal(false)}
+          onClick={() => { setShowInitialsModal(false); setInitialsError(''); }}
         >
           <div
             className="initials-modal-box"
             onClick={e => e.stopPropagation()}
           >
-            <button className="info-modal-close" onClick={() => setShowInitialsModal(false)} title="Close">&times;</button>
+            <button className="info-modal-close" onClick={() => { setShowInitialsModal(false); setInitialsError(''); }} title="Close">&times;</button>
             <h3>Change Initials</h3>
             <form
-              onSubmit={e => {
+              onSubmit={async e => {
                 e.preventDefault();
                 const trimmedInitials = newInitials.trim().toUpperCase();
                 if (trimmedInitials.length < 2) {
-                  alert("Please enter at least 2 letters for initials.");
+                  setInitialsError("Please enter at least 2 letters.");
+                  return;
+                }
+                setInitialsError('');
+                setInitialsSaving(true);
+                const result = await updateUserInitials(currentUser.uid, trimmedInitials);
+                setInitialsSaving(false);
+                if (result?.error) {
+                  setInitialsError('Could not save. Please try again.');
                   return;
                 }
                 setInitials(trimmedInitials);
-                updateSessionInitials(trimmedInitials, true); // Update session with new initials
                 setShowInitialsModal(false);
+                setInitialsSuccessMsg(true);
+                setTimeout(() => setInitialsSuccessMsg(false), 2000);
               }}
             >
               <input
                 type="text"
                 className="initials-input"
                 value={newInitials}
-                onChange={e => setNewInitials(e.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase())}
+                onChange={e => { setNewInitials(e.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase()); setInitialsError(''); }}
                 placeholder="Enter initials"
                 maxLength={4}
                 autoFocus
                 required
+                disabled={initialsSaving}
               />
+              {initialsError && (
+                <p style={{ margin: '6px 0 0', fontSize: '0.82rem', color: '#ff3b30' }}>{initialsError}</p>
+              )}
               <div className="note-modal-buttons">
-                <button type="submit" className="add-note-btn">
-                  Save
+                <button type="submit" className="add-note-btn" disabled={initialsSaving}>
+                  {initialsSaving ? 'Saving…' : 'Save'}
                 </button>
-                <button type="button" className="reset-btn" onClick={() => setShowInitialsModal(false)} style={{ marginRight: 0 }}>
+                <button type="button" className="reset-btn" onClick={() => { setShowInitialsModal(false); setInitialsError(''); }} style={{ marginRight: 0 }} disabled={initialsSaving}>
                   Cancel
                 </button>
               </div>

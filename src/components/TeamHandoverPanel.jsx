@@ -80,6 +80,7 @@ export default function TeamHandoverPanel({
       )}
 
       <form className="team-handover-form" onSubmit={handleCreate}>
+        <p className="team-handover-form-label">New handover note</p>
         <textarea
           value={form.text}
           onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
@@ -125,7 +126,10 @@ export default function TeamHandoverPanel({
 
       <div className="team-handover-list">
         {filtered.length === 0 && (
-          <p className="team-handover-empty">No handover notes yet.</p>
+          <div className="team-handover-empty">
+            <span className="material-symbols-outlined">assignment</span>
+            <p>No handover notes yet.</p>
+          </div>
         )}
         {filtered.map((h) => (
           <article

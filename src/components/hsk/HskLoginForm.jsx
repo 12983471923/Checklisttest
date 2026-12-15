@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { signInUserForPortal, HSK_PORTAL_ROLES } from '../../firebase/auth';
+import { signInUserForPortal, HSK_PORTAL_ROLES, resetPassword } from '../../firebase/auth';
 import { rateLimitLogin, validateUserInput } from '../../utils/security';
 import ThemeToggle from '../ThemeToggle';
 import '../auth.css';
@@ -31,8 +31,28 @@ export default function HskLoginForm({ onLogin, onBack, externalError }) {
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [inlineError, setInlineError] = useState('');
+  const [forgotSent, setForgotSent] = useState(false);
+  const [forgotLoading, setForgotLoading] = useState(false);
 
   const error = inlineError || externalError || '';
+
+  const handleForgotPassword = async () => {
+    const emailVal = formData.email.trim();
+    if (!emailVal) {
+      setInlineError('Enter your email address first.');
+      return;
+    }
+    setForgotLoading(true);
+    try {
+      await resetPassword(emailVal);
+      setForgotSent(true);
+      setInlineError('');
+    } catch {
+      setInlineError('Could not send reset email. Please try again.');
+    } finally {
+      setForgotLoading(false);
+    }
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -82,11 +102,16 @@ export default function HskLoginForm({ onLogin, onBack, externalError }) {
         <div className="hsk-login-card">
           <div className="hsk-login-header">
             <img src="/logo.png" alt="Scandic Falkoner" />
+            <div className="hsk-login-icon-badge" aria-hidden="true">
+              <span className="material-symbols-outlined">cleaning_services</span>
+            </div>
             <h1>Housekeeping Portal</h1>
-            <p>Scandic Falkoner · HSK Staff &amp; Admin</p>
+            <p>Scandic Falkoner · Staff &amp; Administration</p>
           </div>
 
-          {error && <div className="hsk-login-error">{error}</div>}
+          <div className="hsk-login-divider" role="separator" />
+
+          {error && <div className="hsk-login-error" role="alert">{error}</div>}
 
           <form onSubmit={handleLogin} className="hsk-login-form">
             <Field
@@ -117,9 +142,24 @@ export default function HskLoginForm({ onLogin, onBack, externalError }) {
               disabled={loading}
             />
             <button type="submit" className="hsk-login-submit" disabled={loading}>
-              {loading ? 'Signing in…' : 'Sign In to HSK Portal'}
+              {loading ? 'Signing in…' : 'Sign In'}
             </button>
           </form>
+
+          {forgotSent ? (
+            <span className="hsk-login-forgot-sent">
+              Password reset email sent — check your inbox.
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="hsk-login-forgot"
+              onClick={handleForgotPassword}
+              disabled={loading || forgotLoading}
+            >
+              Forgot password?
+            </button>
+          )}
 
           <button type="button" className="hsk-login-back" onClick={onBack} disabled={loading}>
             ← Back to Reception Login
