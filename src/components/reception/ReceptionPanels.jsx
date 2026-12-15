@@ -711,7 +711,7 @@ export default function ReceptionPanels({
     case 'dagens-tal':
       return (
         <Suspense fallback={<div className="ft-page"><p className="ft-muted">Loading Dagens Tal…</p></div>}>
-          <DagensTalPanel />
+          <DagensTalPanel isAdmin={isAdmin} />
         </Suspense>
       );
     default:

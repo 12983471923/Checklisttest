@@ -184,7 +184,7 @@ function ChecklistApp({ userProfile, currentUser }) {
   const { config: wpConfig, shouldShow: wpShouldShow, dismiss: wpDismiss } = useWelcomePopup();
 
   // Announcement state — shared between overlay and bell.
-  const { toShow: annToShow, bellAnnouncements, dismiss: annDismiss, acknowledge: annAck, reopen: annReopen } =
+  const { toShow: annToShow, bellAnnouncements, conferences: annConferences, dismiss: annDismiss, acknowledge: annAck, reopen: annReopen } =
     useAnnouncements(currentUser, role, isAdmin);
 
   const { isReceptionWidgetVisible, hotelInfo } = useDashboardConfig();
@@ -837,7 +837,7 @@ function ChecklistApp({ userProfile, currentUser }) {
             <ThemeToggle />
           </div>
           <div className="app-top-bar-header-actions">
-            <AnnouncementBell announcements={bellAnnouncements} onReopen={annReopen} />
+            <AnnouncementBell announcements={bellAnnouncements} conferences={annConferences} onReopen={annReopen} />
             {isAdmin && (
               <button type="button" className="ft-icon-btn" onClick={() => setShowAdmin(true)} title="Admin panel" aria-label="Admin panel">
                 <span className="material-symbols-outlined">admin_panel_settings</span>

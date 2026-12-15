@@ -10,6 +10,12 @@ import {
   AUDIENCE_OPTIONS,
   DISPLAY_MODES,
 } from '../../firebase/announcements';
+import {
+  CONFERENCE_TYPE, countByCategory, filterByCategory,
+  formatConferenceDate, formatConferenceTime, manualConferenceFields,
+} from '../../utils/announcementCategories';
+
+const TYPE_KEYS = Object.keys(ANNOUNCEMENT_TYPES);
 
 const EMPTY_FORM = {
   title: '',
@@ -26,7 +32,20 @@ const EMPTY_FORM = {
   isActive: true,
   startAtStr: '',
   expiresAtStr: '',
+  // Conference fields (type 'conference')
+  eventDate: '',
+  startTime: '',
+  endTime: '',
+  functionRoomsStr: '',
+  expectedPaxStr: '',
 };
+
+// Conference announcements: structured fields, no popup styling, no
+// acknowledgement; visible until the end of the event day (Copenhagen).
+function conferencePayload(form) {
+  const fields = manualConferenceFields(form);
+  return { ...fields, expiresAt: Timestamp.fromDate(fields.expiresAt) };
+}
 
 function strToTimestamp(str) {
   if (!str) return null;
@@ -87,10 +106,21 @@ function AnnouncementForm({ initial, onSave, onCancel, saving }) {
   const [form, setForm] = useState(initial);
   const set = (k, v) => setForm(prev => ({ ...prev, [k]: v }));
 
+  const isConf = form.type === CONFERENCE_TYPE;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isConf) {
+      if (!form.title.trim() || !form.eventDate) return;
+      await onSave(conferencePayload(form));
+      return;
+    }
     if (!form.title.trim() || !form.message.trim()) return;
-    const { startAtStr, expiresAtStr, ...rest } = form;
+    const {
+      startAtStr, expiresAtStr,
+      eventDate, startTime, endTime, functionRoomsStr, expectedPaxStr, // conference-only form fields
+      ...rest
+    } = form;
     await onSave({
       ...rest,
       startAt:   strToTimestamp(startAtStr),
@@ -131,13 +161,47 @@ function AnnouncementForm({ initial, onSave, onCancel, saving }) {
           onChange={e => set('title', e.target.value)}
           maxLength={100}
           required
-          placeholder="e.g. Fire drill on Tuesday 14:00"
+          placeholder={isConf ? 'Business block / conference name' : 'e.g. Fire drill on Tuesday 14:00'}
         />
       </div>
 
+      {isConf && (
+        <>
+          <div className="ann-form-2col">
+            <div className="ann-form-row">
+              <label className="ann-form-label" htmlFor="ann-conf-date">
+                Event date <span className="ann-required">*</span>
+              </label>
+              <input id="ann-conf-date" type="date" className="ann-input" value={form.eventDate} onChange={e => set('eventDate', e.target.value)} required />
+            </div>
+            <div className="ann-form-row">
+              <label className="ann-form-label" htmlFor="ann-conf-pax">Expected participants</label>
+              <input id="ann-conf-pax" type="number" min="1" step="1" inputMode="numeric" className="ann-input" value={form.expectedPaxStr} onChange={e => set('expectedPaxStr', e.target.value)} />
+            </div>
+          </div>
+          <div className="ann-form-2col">
+            <div className="ann-form-row">
+              <label className="ann-form-label" htmlFor="ann-conf-start">Start time</label>
+              <input id="ann-conf-start" type="time" className="ann-input" value={form.startTime} onChange={e => set('startTime', e.target.value)} />
+            </div>
+            <div className="ann-form-row">
+              <label className="ann-form-label" htmlFor="ann-conf-end">End time</label>
+              <input id="ann-conf-end" type="time" className="ann-input" value={form.endTime} onChange={e => set('endTime', e.target.value)} />
+            </div>
+          </div>
+          <div className="ann-form-row ann-form-row-full">
+            <label className="ann-form-label" htmlFor="ann-conf-rooms">Function rooms</label>
+            <input id="ann-conf-rooms" type="text" className="ann-input" value={form.functionRoomsStr} onChange={e => set('functionRoomsStr', e.target.value)} placeholder="e.g. Flexi Room, 107, Restaurant" />
+          </div>
+          <p className="ann-form-hint">
+            Shown in the Conferences tab of the announcement bell, not as a popup. Visible from publishing until the end of the event day.
+          </p>
+        </>
+      )}
+
       <div className="ann-form-row ann-form-row-full">
         <label className="ann-form-label" htmlFor="ann-message">
-          Message <span className="ann-required">*</span>
+          {isConf ? 'Notes (optional)' : <>Message <span className="ann-required">*</span></>}
         </label>
         <textarea
           id="ann-message"
@@ -146,8 +210,8 @@ function AnnouncementForm({ initial, onSave, onCancel, saving }) {
           onChange={e => set('message', e.target.value)}
           maxLength={1000}
           rows={3}
-          required
-          placeholder="Full announcement text…"
+          required={!isConf}
+          placeholder={isConf ? 'Anything staff should know…' : 'Full announcement text…'}
         />
       </div>
 
@@ -158,7 +222,7 @@ function AnnouncementForm({ initial, onSave, onCancel, saving }) {
             {AUDIENCE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </div>
-        <div className="ann-form-row">
+        {!isConf && <div className="ann-form-row">
           <label className="ann-form-label">Priority (1 low – 5 high)</label>
           <div className="ann-priority-btns">
             {[1, 2, 3, 4, 5].map(n => (
@@ -172,8 +236,10 @@ function AnnouncementForm({ initial, onSave, onCancel, saving }) {
               </button>
             ))}
           </div>
-        </div>
+        </div>}
       </div>
+
+      {!isConf && <>
 
       <div className="ann-form-2col">
         <div className="ann-form-row">
@@ -222,7 +288,10 @@ function AnnouncementForm({ initial, onSave, onCancel, saving }) {
         </div>
       </div>
 
+      </>}
+
       <div className="ann-form-checks">
+        {!isConf && <>
         <label className="ann-check-label">
           <input type="checkbox" checked={form.requireAcknowledgement} onChange={e => set('requireAcknowledgement', e.target.checked)} />
           Require explicit acknowledgement from each staff member
@@ -231,6 +300,7 @@ function AnnouncementForm({ initial, onSave, onCancel, saving }) {
           <input type="checkbox" checked={form.allowDismissal} onChange={e => set('allowDismissal', e.target.checked)} />
           Allow staff to dismiss without acknowledging
         </label>
+        </>}
         <label className="ann-check-label">
           <input type="checkbox" checked={form.isActive} onChange={e => set('isActive', e.target.checked)} />
           Publish immediately (uncheck to save as draft)
@@ -252,8 +322,13 @@ export default function AnnouncementsSection() {
   const [editing, setEditing] = useState(null); // null=list, 'new'=new form, {...ann}=edit
   const [viewAcks, setViewAcks] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [category, setCategory] = useState('all');
 
   useEffect(() => subscribeAllAnnouncements(setAnnouncements), []);
+
+  // Category filter works on the already-subscribed list — no extra Firestore reads.
+  const counts = countByCategory(announcements, TYPE_KEYS);
+  const visible = filterByCategory(announcements, category, TYPE_KEYS);
 
   const handleCreate = async (data) => {
     setSaving(true);
@@ -305,6 +380,8 @@ export default function AnnouncementsSection() {
             ...editing,
             startAtStr:   timestampToStr(editing.startAt),
             expiresAtStr: timestampToStr(editing.expiresAt),
+            functionRoomsStr: Array.isArray(editing.functionRooms) ? editing.functionRooms.join(', ') : '',
+            expectedPaxStr: editing.expectedPax ? String(editing.expectedPax) : '',
           }}
           onSave={handleUpdate}
           onCancel={() => setEditing(null)}
@@ -330,16 +407,41 @@ export default function AnnouncementsSection() {
         </button>
       </div>
 
+      {announcements.length > 0 && (
+        <div className="ann-filter" role="group" aria-label="Filter by category">
+          {[['all', { label: 'All', icon: 'apps' }], ...Object.entries(ANNOUNCEMENT_TYPES)].map(([k, v]) => (
+            <button
+              key={k}
+              type="button"
+              className={`ann-filter-btn ${category === k ? 'is-active' : ''}`}
+              style={v.color ? { '--ann-type-color': v.color } : undefined}
+              aria-pressed={category === k}
+              onClick={() => setCategory(k)}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">{v.icon}</span>
+              {v.label}
+              <span className="ann-filter-count">{counts[k]}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {announcements.length === 0 ? (
         <div className="ann-empty-state">
           <span className="material-symbols-outlined">campaign</span>
           <p>No announcements yet. Create the first one above.</p>
         </div>
+      ) : visible.length === 0 ? (
+        <div className="ann-empty-state">
+          <span className="material-symbols-outlined">filter_alt_off</span>
+          <p>No {ANNOUNCEMENT_TYPES[category]?.label || ''} announcements.</p>
+        </div>
       ) : (
         <div className="ann-list">
-          {announcements.map(a => {
+          {visible.map(a => {
             const status   = statusFor(a);
             const typeInfo = ANNOUNCEMENT_TYPES[a.type] || ANNOUNCEMENT_TYPES.info;
+            const isConf   = a.type === CONFERENCE_TYPE;
             return (
               <div key={a.id} className={`ann-card ${!a.isActive ? 'ann-card-inactive' : ''}`}>
                 <div className="ann-card-main">
@@ -354,16 +456,34 @@ export default function AnnouncementsSection() {
                       <span className="ann-card-title">{a.title}</span>
                       <span className={`ann-status-chip ${status.cls}`}>{status.label}</span>
                     </div>
-                    <p className="ann-card-message">{a.message}</p>
+                    {isConf ? (
+                      <p className="ann-card-message ann-card-conf">
+                        {[
+                          formatConferenceDate(a.eventDate),
+                          formatConferenceTime(a),
+                          (a.functionRooms || []).join(' · '),
+                          a.expectedPax ? `${a.expectedPax} pax` : 'Pax not set',
+                        ].filter(Boolean).join('  ·  ')}
+                      </p>
+                    ) : (
+                      <p className="ann-card-message">{a.message}</p>
+                    )}
                     <div className="ann-card-meta">
                       <span className="ann-meta-chip">
                         <span className="material-symbols-outlined">group</span>
                         {AUDIENCE_OPTIONS.find(o => o.value === a.audience)?.label || a.audience}
                       </span>
-                      <span className="ann-meta-chip">
-                        <span className="material-symbols-outlined">visibility</span>
-                        {DISPLAY_MODES.find(o => o.value === a.displayMode)?.label || a.displayMode}
-                      </span>
+                      {isConf ? (
+                        <span className="ann-meta-chip">
+                          <span className="material-symbols-outlined">{a.source === 'dagens-tal' ? 'summarize' : 'edit_note'}</span>
+                          {a.source === 'dagens-tal' ? 'From Dagens Tal' : 'Manual'}
+                        </span>
+                      ) : (
+                        <span className="ann-meta-chip">
+                          <span className="material-symbols-outlined">visibility</span>
+                          {DISPLAY_MODES.find(o => o.value === a.displayMode)?.label || a.displayMode}
+                        </span>
+                      )}
                       {a.requireAcknowledgement && (
                         <span className="ann-meta-chip ann-meta-chip-warn">
                           <span className="material-symbols-outlined">verified</span>
@@ -379,14 +499,16 @@ export default function AnnouncementsSection() {
                     </div>
                   </div>
                   <div className="ann-card-actions">
-                    <button
-                      type="button"
-                      className={`ann-action-btn ${viewAcks === a.id ? 'is-active' : ''}`}
-                      title="View acknowledgements"
-                      onClick={() => setViewAcks(viewAcks === a.id ? null : a.id)}
-                    >
-                      <span className="material-symbols-outlined">verified</span>
-                    </button>
+                    {!isConf && (
+                      <button
+                        type="button"
+                        className={`ann-action-btn ${viewAcks === a.id ? 'is-active' : ''}`}
+                        title="View acknowledgements"
+                        onClick={() => setViewAcks(viewAcks === a.id ? null : a.id)}
+                      >
+                        <span className="material-symbols-outlined">verified</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="ann-action-btn"

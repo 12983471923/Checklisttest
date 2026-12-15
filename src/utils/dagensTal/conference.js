@@ -136,6 +136,19 @@ export function deriveConference(conf) {
       add('error', 'time', zeroOnly
         ? 'Only zero-pax rows — enter the time manually or tick “Count time” on a row.'
         : 'No event time available — enter the time manually.');
+    } else {
+      // Broad special-diets rows (e.g. 04:00–23:00) can stretch the time: keep them, but flag for review.
+      const diet = (e) => /diet|diæt|allerg|kost/i.test(e.name || '');
+      const main = x.timed.filter((e) => !diet(e));
+      if (main.length) {
+        const start = Math.min(...main.map((e) => e.time.start));
+        const end = Math.max(...main.map((e) => e.time.end));
+        for (const e of x.timed.filter(diet)) {
+          if (e.time.start < start || e.time.end > end) {
+            add('warning', 'time', `Time is widened by “${e.name}” (${formatMinutes(e.time.start)}–${formatMinutes(e.time.end)}) — untick “Count time” on that row if it is not part of the conference.`);
+          }
+        }
+      }
     }
   } else if (!fields.time.value.trim()) add('error', 'time', 'Time is missing.');
   else if (!TIME_INPUT.test(fields.time.value.trim())) add('warning', 'time', 'Time format not recognised (expected e.g. 08:00–17:00).');

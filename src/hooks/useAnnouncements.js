@@ -4,15 +4,7 @@ import {
   subscribeUserAcks,
   acknowledgeAnnouncement,
 } from '../firebase/announcements';
-
-// Builds the audience filter values for a Firestore 'in' query.
-// The query must only request documents the security rules will allow,
-// so we explicitly filter by role here.
-function audienceFor(role, isAdmin) {
-  if (isAdmin) return ['all', 'reception', 'hsk'];
-  if (role === 'housekeeping') return ['all', 'hsk'];
-  return ['all', 'reception']; // staff / manager / admin portal
-}
+import { audienceValuesFor as audienceFor, splitStaffAnnouncements } from '../utils/announcementCategories';
 
 export function useAnnouncements(user, role, isAdmin) {
   const [activeAnnouncements, setActiveAnnouncements] = useState([]);
@@ -21,6 +13,8 @@ export function useAnnouncements(user, role, isAdmin) {
   const [dismissed, setDismissed] = useState(new Set());
   // Re-opened from bell (overrides dismissed)
   const [reopened, setReopened] = useState(new Set());
+  // Clock tick so conferences drop out of the list once they expire.
+  const [now, setNow] = useState(() => new Date());
 
   const userId = user?.uid;
   const userDisplayName = user?.displayName || user?.email || 'Unknown';
@@ -36,7 +30,16 @@ export function useAnnouncements(user, role, isAdmin) {
     return subscribeUserAcks(userId, setUserAcks);
   }, [userId]);
 
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 5 * 60 * 1000);
+    return () => clearInterval(t);
+  }, []);
+
   const ackedIds = new Set(userAcks.map(a => a.announcementId));
+
+  // Conferences are operational information: never in the popup overlay and
+  // never need acknowledgement. They are listed in the bell's Conferences tab.
+  const { notices, conferences } = splitStaffAnnouncements(activeAnnouncements, now);
 
   const dismiss = useCallback((id) => {
     setDismissed(prev => new Set([...prev, id]));
@@ -57,7 +60,7 @@ export function useAnnouncements(user, role, isAdmin) {
 
   // Announcements to display in the overlay — not dismissed (unless reopened),
   // not already acknowledged for modes that stop after one ack.
-  const toShow = activeAnnouncements.filter(a => {
+  const toShow = notices.filter(a => {
     if (dismissed.has(a.id) && !reopened.has(a.id)) return false;
     if (ackedIds.has(a.id)) {
       if (a.displayMode === 'once') return false;
@@ -67,9 +70,9 @@ export function useAnnouncements(user, role, isAdmin) {
   });
 
   // Announcements dismissed this session, still active, not yet acked → bell.
-  const bellAnnouncements = activeAnnouncements.filter(
+  const bellAnnouncements = notices.filter(
     a => dismissed.has(a.id) && !reopened.has(a.id) && !ackedIds.has(a.id)
   );
 
-  return { toShow, bellAnnouncements, activeAnnouncements, dismiss, acknowledge, reopen };
+  return { toShow, bellAnnouncements, conferences, activeAnnouncements, dismiss, acknowledge, reopen };
 }

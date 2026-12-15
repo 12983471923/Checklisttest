@@ -1,5 +1,5 @@
 import {
-  collection, doc, addDoc, updateDoc, deleteDoc,
+  collection, doc, addDoc, updateDoc, deleteDoc, getDoc, getDocs,
   onSnapshot, query, where, orderBy, setDoc, serverTimestamp, Timestamp,
 } from 'firebase/firestore';
 import { db } from './config';
@@ -9,6 +9,7 @@ export const ANNOUNCEMENT_TYPES = {
   important: { label: 'Important',   icon: 'warning',   color: '#f59e0b' },
   urgent:    { label: 'Urgent',      icon: 'emergency', color: '#ba1a1a' },
   news:      { label: 'News',        icon: 'newspaper', color: '#10b981' },
+  conference: { label: 'Conferences', icon: 'event',     color: '#5b63b7' },
 };
 
 export const AUDIENCE_OPTIONS = [
@@ -69,6 +70,36 @@ export const updateAnnouncement = (id, data) =>
 
 export const deleteAnnouncement = (id) =>
   deleteDoc(doc(db, COL, id));
+
+// ---- Dagens Tal conference announcements (admin only, enforced by the rules) ----
+// Deterministic document IDs prevent duplicates — see utils/dagensTal/publishConferences.js.
+
+export const getAnnouncement = async (id) => {
+  const snap = await getDoc(doc(db, COL, id));
+  return snap.exists() ? snap.data() : null;
+};
+
+export const writeConferenceAnnouncement = (id, data, { isNew }) => {
+  const now = Timestamp.now();
+  const payload = {
+    ...data,
+    expiresAt: data.expiresAt instanceof Date ? Timestamp.fromDate(data.expiresAt) : data.expiresAt,
+    updatedAt: now,
+    ...(isNew ? { createdAt: now } : {}),
+  };
+  return setDoc(doc(db, COL, id), payload, { merge: true });
+};
+
+// Equality filters only, so no composite index is needed.
+export const getDagensTalConferences = async (eventDate) => {
+  const q = query(
+    collection(db, COL),
+    where('source', '==', 'dagens-tal'),
+    where('eventDate', '==', eventDate)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+};
 
 // Acknowledgement — flat collection with deterministic compound doc ID.
 // userId is the Firebase Auth UID, so the rule can verify isSelf().

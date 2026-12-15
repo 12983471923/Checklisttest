@@ -8,12 +8,15 @@ import {
 } from '../../utils/dagensTal/conference';
 import { addDaysIso, formatDanishDate } from '../../utils/dagensTal/dates';
 import { createReviewSession, selectReviewDate, editReviewList, resetReviewDate } from '../../utils/dagensTal/reviewSession';
-import { generateDagensTalPdf } from '../../utils/dagensTal/generatePdf';
+import { generateDagensTalPdf, assessDagensTalFit } from '../../utils/dagensTal/generatePdf';
+import ConferencePublisher from './ConferencePublisher';
 import './dagens-tal.css';
 
 // All report data lives in component state only: nothing is written to
-// Firebase, localStorage or any server. Leaving the page or pressing
-// "New report" discards it.
+// localStorage or any server, and the PDFs never leave the browser. The only
+// write is the explicit "Publish conferences" step (admins), which stores the
+// reviewed conference values as announcements. Leaving the page or pressing
+// "New report" discards everything else.
 
 const EMPTY_SLOT = { file: null, status: 'empty', error: null, pages: null };
 const EMPTY_MANUAL = { afrejser: '', ankomster: '', oos: '', ooo: '', ledige: '', belaegning: '' };
@@ -285,7 +288,7 @@ function ConferenceCard({ conf, index, count, onChange, onMove, onRemove }) {
 
 /* ── Main panel ────────────────────────────────────────────── */
 
-export default function DagensTalPanel() {
+export default function DagensTalPanel({ isAdmin = false }) {
   const [dateIso, setDateIso] = useState('');
   const [forecast, setForecast] = useState(EMPTY_SLOT);
   const [events, setEvents] = useState(EMPTY_SLOT);
@@ -356,6 +359,16 @@ export default function DagensTalPanel() {
   }, [eventSelection, eventsParsed, dateIso]);
 
   useEffect(() => { setGenerated(null); }, [dateIso, conferences, manual, totals]);
+
+  // Warn before generating if the conferences cannot fit legibly on one A4 page.
+  const [fitsOnePage, setFitsOnePage] = useState(true);
+  useEffect(() => {
+    let live = true;
+    assessDagensTalFit(conferenceRowsForPdf(conferences))
+      .then((r) => { if (live) setFitsOnePage(r.fits); })
+      .catch(() => { if (live) setFitsOnePage(true); });
+    return () => { live = false; };
+  }, [conferences]);
 
   const resetAll = () => {
     const hasData = forecast.file || events.file || dateIso || conferences.length || Object.values(manual).some(Boolean);
@@ -755,6 +768,15 @@ export default function DagensTalPanel() {
           </div>
         )}
 
+        {!fitsOnePage && (
+          <div className="dt-banner is-warning" role="status">
+            <span className="material-symbols-outlined" aria-hidden="true">warning</span>
+            <div>
+              <strong>{conferences.length} conferences do not fit legibly on one A4 page.</strong> Even at the smallest readable text size the schedule continues on a second page. Nothing is left out — shorten long names or room lists in step 3 to keep it on one page.
+            </div>
+          </div>
+        )}
+
         <div className="dt-generate-actions">
           <button type="button" className="ft-btn-primary" disabled={!canGenerate} onClick={() => runGenerate('download')}>
             <span className="material-symbols-outlined" aria-hidden="true">download</span>
@@ -770,6 +792,26 @@ export default function DagensTalPanel() {
         </div>
         {generateError && <IssueList issues={[{ level: 'error', message: generateError }]} />}
       </section>
+
+      {/* Step 6 — admins only (announcement writes are admin-only in the Firestore rules) */}
+      {isAdmin && (
+        <section className="ft-card dt-step" id="dt-step-publish" aria-labelledby="dt-step-publish-title">
+          <div className="dt-step-head">
+            <span className="dt-step-num">6</span>
+            <div>
+              <h2 className="ft-card-title" id="dt-step-publish-title">Publish conferences</h2>
+              <p className="dt-step-sub">Share the reviewed conferences with staff. They appear in the Conferences tab of the announcement bell, without a popup. Publishing again updates the same announcements instead of creating duplicates.</p>
+            </div>
+          </div>
+          <ConferencePublisher
+            conferences={conferences}
+            eventDate={dateIso ? (eventSelection?.overridden || dateIso) : ''}
+            reportDate={dateIso}
+            parsed={eventsParsed}
+            selection={eventSelection}
+          />
+        </section>
+      )}
     </div>
   );
 }

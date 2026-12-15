@@ -29,3 +29,6 @@ dist-ssr
 .env.development.local
 .env.test.local
 .env.production.local
+
+# Real Opera reports used by local tests — never commit or bundle
+test-fixtures/

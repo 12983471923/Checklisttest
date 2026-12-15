@@ -62,10 +62,10 @@ test('generated PDF for 17.12.2026: heading 17.12, 209 from 16.12, 171 from 17.1
   assert.ok(!text.includes('16.12.2026'), 'previous day must not appear as a date in the report');
   assert.ok(text.includes('torsdag'), 'weekday of 17.12.2026');
 
-  // Big figures in the Gæster panel, read by position (label above value).
+  // Figures in the Gæster group, read by position (value directly below its label).
   const value = (label) => {
     const l = items.find((i) => i.str === label);
-    return items.filter((i) => Math.abs(i.x - l.x) < 2 && i.y > l.y + 20 && i.y < l.y + 80).map((i) => i.str)[0];
+    return items.filter((i) => Math.abs(i.x - l.x) < 2 && i.y > l.y + 4 && i.y < l.y + 30).map((i) => i.str)[0];
   };
   assert.equal(value('Antal pax inh. total'), '209');
   assert.equal(value('Blivere (pax)'), '171');

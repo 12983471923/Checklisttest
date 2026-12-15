@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
 import { loadFixture, loadBytes } from './helpers.mjs';
-import { generateDagensTalPdf, A4_LANDSCAPE } from '../../src/utils/dagensTal/generatePdf.js';
+import { generateDagensTalPdf, assessDagensTalFit, A4_LANDSCAPE } from '../../src/utils/dagensTal/generatePdf.js';
 import { parsePackageForecast, forecastSummary } from '../../src/utils/dagensTal/packageForecast.js';
 import { parseEventList } from '../../src/utils/dagensTal/eventList.js';
 import { conferenceFromBlock, conferenceRowsForPdf } from '../../src/utils/dagensTal/conference.js';
@@ -22,6 +22,48 @@ const textOf = async (bytes) => {
   return pages.map((p) => p.items.map((i) => i.str).join(' '));
 };
 
+const FOOTER_Y = 24;
+const isA4L = (p) => Math.abs(p.width - A4_LANDSCAPE[0]) < 0.01 && Math.abs(p.height - A4_LANDSCAPE[1]) < 0.01;
+
+/** Every text item inside the page margins; table text above the footer; footer at the bottom. */
+function assertLayoutSound(p) {
+  for (const it of p.items) {
+    assert.ok(it.x >= 30 && it.x + it.w <= p.width - 30, `"${it.str}" outside horizontal margins on page ${p.page}`);
+    assert.ok(it.y >= 20 && it.y <= p.height - 20, `"${it.str}" outside vertical margins on page ${p.page}`);
+    const isFooter = /^Dagens tal · |^Side \d+ af \d+$/.test(it.str);
+    const baseline = p.height - it.y; // the extractor measures y from the top
+    if (isFooter) assert.ok(Math.abs(baseline - FOOTER_Y) < 1, `footer "${it.str}" misplaced`);
+    else assert.ok(baseline > FOOTER_Y + 12, `"${it.str}" runs into the footer on page ${p.page}`);
+  }
+}
+
+/** Items in the same column must not overlap vertically. */
+function assertNoOverlap(p) {
+  const byCol = new Map();
+  for (const it of p.items) {
+    const key = Math.round(it.x / 4);
+    if (!byCol.has(key)) byCol.set(key, []);
+    byCol.get(key).push(it);
+  }
+  for (const items of byCol.values()) {
+    const sorted = [...items].sort((a, b) => b.y - a.y);
+    for (let i = 1; i < sorted.length; i += 1) {
+      const gap = sorted[i - 1].y - sorted[i].y;
+      if (gap === 0 && sorted[i - 1].str !== sorted[i].str) continue; // same baseline, different column start
+      assert.ok(gap >= 6.5 || gap === 0, `"${sorted[i - 1].str}" and "${sorted[i].str}" overlap (${gap.toFixed(1)}pt) on page ${p.page}`);
+    }
+  }
+}
+
+const synth = (n, long = false) => Array.from({ length: n }, (_, i) => ({
+  name: long
+    ? `${i + 1}. European Lifecare Group A/S-SGM — Strategisk ledelsesseminar for regionale direktører og afdelingsledere`
+    : `Konference ${i + 1}`,
+  time: '08:00–17:00',
+  rooms: long ? 'Falkoner Salen + Flexi Room + Pauseområde + Restaurant + 101 + 102 + 103 + 104 + 105' : 'Flexi Room + 107',
+  pax: String(10 + i),
+}));
+
 test('generates an A4 landscape PDF with all Dagens Tal fields', async () => {
   const bytes = await generateDagensTalPdf(baseData);
   const doc = await PDFDocument.load(bytes);
@@ -32,10 +74,10 @@ test('generates an A4 landscape PDF with all Dagens Tal fields', async () => {
 
   const [text] = await textOf(bytes);
   for (const s of [
-    'Dagens tal', 'Dato', '16.12.2026', 'Afrejser & Ankomster', 'Afrejser', 'Ankomster', 'OOS', 'OOO',
-    'Belægning i dag', 'Ledige værelser', 'Belægnings %', '92.91%', 'Antal pax inh. total', '177',
-    'Blivere (pax)', '209', 'Conference', 'Room', 'Pax', 'Frederiksberg Kommune', '13:00–19:00',
-    'Flexi Room + 107 + Pauseområde + Restaurant', '21',
+    'Dagens tal', '16.12.2026', 'onsdag', 'Afrejser & Ankomster', 'Afrejser', 'Ankomster', 'OOS', 'OOO',
+    'Belægning i dag', 'Ledige værelser', 'Belægnings %', '92.91%', 'Gæster', 'Antal pax inh. total', '177',
+    'Blivere (pax)', '209', 'Conference', 'Time', 'Function Rooms', 'Pax', 'Frederiksberg Kommune', '13:00–19:00',
+    'Flexi Room + 107 + Pauseområde + Restaurant', '21', 'Side 1 af 1',
   ]) {
     assert.ok(text.includes(s), `missing "${s}"`);
   }
@@ -43,65 +85,64 @@ test('generates an A4 landscape PDF with all Dagens Tal fields', async () => {
 
 test('blank optional fields and missing totals do not break generation', async () => {
   const bytes = await generateDagensTalPdf({ ...baseData, manual: {}, totals: { paxInhouse: null, blivere: '' }, conferences: [] });
-  const [text] = await textOf(bytes);
-  assert.ok(text.includes('Ingen konferencer.'));
+  const { pages } = await loadBytes(bytes);
+  assert.equal(pages.length, 1);
+  assert.ok(pages[0].items.some((i) => i.str === 'Ingen konferencer.'));
+  assertLayoutSound(pages[0]);
 });
 
-test('many conferences overflow onto further A4 landscape pages', async () => {
-  const conferences = Array.from({ length: 30 }, (_, i) => ({
-    name: `Konference nummer ${i + 1} med et ret langt navn der skal kunne ombrydes pænt`,
-    time: '08:00–17:00',
-    rooms: 'Flexi Room + 107 + Pauseområde + Restaurant + Lokale med meget langt navn',
-    pax: String(10 + i),
-  }));
-  const bytes = await generateDagensTalPdf({ ...baseData, conferences });
-  const doc = await PDFDocument.load(bytes);
-  assert.ok(doc.getPageCount() > 1);
-  for (const p of doc.getPages()) {
-    const { width, height } = p.getSize();
-    assert.ok(Math.abs(width - 841.89) < 0.01 && Math.abs(height - 595.28) < 0.01);
-  }
-  const texts = await textOf(bytes);
-  const all = texts.join(' ');
-  for (let i = 1; i <= 30; i += 1) assert.ok(all.includes(`Konference nummer ${i} `), `conference ${i} missing`);
-  assert.ok(texts[1].includes('(fortsat)') && texts[1].includes('Conference'));
+for (const [label, conferences] of [
+  ['3 conferences', synth(3)],
+  ['6 conferences', synth(6)],
+  ['10 conferences', synth(10)],
+  ['25 short conferences', synth(25)],
+  ['16 long conferences with many rooms', synth(16, true)],
+]) {
+  test(`${label} fit on ONE A4 landscape page, nothing clipped or overlapping`, async () => {
+    assert.equal((await assessDagensTalFit(conferences)).fits, true);
+    const { pages } = await loadBytes(await generateDagensTalPdf({ ...baseData, conferences }));
+    assert.equal(pages.length, 1);
+    assert.ok(isA4L(pages[0]));
+    assertLayoutSound(pages[0]);
+    assertNoOverlap(pages[0]);
+    const strs = pages[0].items.map((i) => i.str);
+    const all = strs.join(' ');
+    conferences.forEach((c) => {
+      assert.ok(all.includes(c.name.split(' — ')[0]), `"${c.name}" missing`);
+      assert.ok(strs.includes(c.pax), `pax ${c.pax} missing`);
+    });
+    assert.ok(strs.includes('Side 1 af 1'));
+    for (const v of ['177', '209', '151', '175', '92.91%']) assert.ok(strs.includes(v), `figure ${v} missing`);
+  });
+}
+
+test('short lists keep comfortable sizes; long lists are compacted gradually', async () => {
+  assert.equal((await assessDagensTalFit(synth(3))).level, 0);
+  const mid = (await assessDagensTalFit(synth(16, true))).level;
+  assert.ok(mid > 0 && mid < 1, `expected partial compaction, got ${mid}`);
+});
+
+test('only when one page is physically impossible does the table continue — nothing dropped', async () => {
+  const conferences = synth(40, true);
+  assert.equal((await assessDagensTalFit(conferences)).fits, false, 'the UI warns before generating');
+  const { pages } = await loadBytes(await generateDagensTalPdf({ ...baseData, conferences }));
+  assert.ok(pages.length > 1);
+  const all = pages.map((p) => p.items.map((i) => i.str).join(' ')).join(' ');
+  for (let i = 1; i <= 40; i += 1) assert.ok(all.includes(`${i}. European Lifecare`), `conference ${i} missing`);
+  pages.forEach((p, i) => {
+    assert.ok(isA4L(p));
+    assertLayoutSound(p);
+    const strs = p.items.map((it) => it.str);
+    for (const h of ['Conference', 'Time', 'Function Rooms', 'Pax']) assert.ok(strs.includes(h), `"${h}" header missing on page ${i + 1}`);
+    assert.ok(strs.includes(`Side ${i + 1} af ${pages.length}`));
+  });
+  assert.ok(pages[1].items.some((it) => it.str.includes('(fortsat)')));
 });
 
 test('characters outside the PDF font are replaced instead of crashing', async () => {
   const bytes = await generateDagensTalPdf({ ...baseData, conferences: [{ name: 'Møde 😀 Ærø', time: '', rooms: 'Å', pax: '3' }] });
   const [text] = await textOf(bytes);
   assert.ok(text.includes('Ærø') && text.includes('Møde'));
-});
-
-test('long names wrap and every text item stays inside the A4 page', async () => {
-  const long = {
-    name: 'European Lifecare Group A/S-SGM — Strategisk ledelsesseminar for regionale direktører og afdelingsledere',
-    time: '09:00–16:30',
-    rooms: 'Falkoner Salen + Flexi Room + Pauseområde + Restaurant + 101 + 102 + 103 + 104 + 105 + 106 + 107',
-    pax: '145',
-  };
-  const conferences = Array.from({ length: 12 }, (_, i) => ({ ...long, name: `${i + 1}. ${long.name}` }));
-  const { pages } = await loadBytes(await generateDagensTalPdf({ ...baseData, conferences }));
-  assert.ok(pages.length > 1);
-  for (const p of pages) {
-    for (const it of p.items) {
-      assert.ok(it.x >= 30 && it.x + it.w <= p.width - 30, `"${it.str}" outside horizontal margins on page ${p.page}`);
-      assert.ok(it.y >= 20 && it.y <= p.height - 20, `"${it.str}" outside vertical margins on page ${p.page}`);
-    }
-  }
-  const all = pages.map((p) => p.items.map((i) => i.str).join(' ')).join(' ');
-  for (let i = 1; i <= 12; i += 1) assert.ok(all.includes(`${i}. European Lifecare`), `conference ${i} missing`);
-});
-
-test('every page has the table header and discreet page numbering', async () => {
-  const conferences = Array.from({ length: 30 }, (_, i) => ({ name: `Møde ${i + 1}`, time: '08:00–12:00', rooms: 'Flexi Room', pax: '10' }));
-  const { pages } = await loadBytes(await generateDagensTalPdf({ ...baseData, conferences }));
-  assert.ok(pages.length > 1);
-  pages.forEach((p, i) => {
-    const strs = p.items.map((it) => it.str);
-    for (const h of ['Conference', 'Room', 'Pax']) assert.ok(strs.includes(h), `"${h}" header missing on page ${i + 1}`);
-    assert.ok(strs.includes(`Side ${i + 1} af ${pages.length}`), `page number missing on page ${i + 1}`);
-  });
 });
 
 test('empty optional manual fields leave labels with blank values', async () => {

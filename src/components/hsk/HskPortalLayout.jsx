@@ -34,7 +34,7 @@ export default function HskPortalLayout({
   const isMobile = useIsMobile();
   const { hotelInfo, isHskWidgetVisible } = useDashboardConfig();
 
-  const { toShow: annToShow, bellAnnouncements, dismiss: annDismiss, acknowledge: annAck, reopen: annReopen } =
+  const { toShow: annToShow, bellAnnouncements, conferences: annConferences, dismiss: annDismiss, acknowledge: annAck, reopen: annReopen } =
     useAnnouncements(user, role, isAdmin);
 
   const showHotelInfo = isHskWidgetVisible('hotel-info');
@@ -138,7 +138,7 @@ export default function HskPortalLayout({
         <div className="hsk-nav-footer">
           <div className="hsk-nav-footer-theme">
             <ThemeToggle />
-            <AnnouncementBell announcements={bellAnnouncements} onReopen={annReopen} />
+            <AnnouncementBell announcements={bellAnnouncements} conferences={annConferences} onReopen={annReopen} />
           </div>
           {isAdminView && onSwitchToReception && (
             <button type="button" className="hsk-nav-switch-btn" onClick={onSwitchToReception}>
