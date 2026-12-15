@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import TeamHandoverPanel from '../TeamHandoverPanel';
 import ShiftReportPanel from '../ShiftReportPanel';
 import WeatherWidget from '../WeatherWidget';
 import { getVisibleBreakfastItems, formatBreakfastPrice } from '../../firebase/database';
 import './friends-benefits.css';
+
+// Loaded on demand so the PDF libraries are only downloaded when Dagens Tal is opened.
+const DagensTalPanel = lazy(() => import('../dagens-tal/DagensTalPanel'));
 
 /* ── Scandic Friends data ─────────────────────────── */
 
@@ -705,6 +708,12 @@ export default function ReceptionPanels({
       );
     case 'friends-benefits':
       return <FriendsBenefitsPanel />;
+    case 'dagens-tal':
+      return (
+        <Suspense fallback={<div className="ft-page"><p className="ft-muted">Loading Dagens Tal…</p></div>}>
+          <DagensTalPanel />
+        </Suspense>
+      );
     default:
       return null;
   }

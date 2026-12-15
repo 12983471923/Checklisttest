@@ -381,6 +381,7 @@ function ChecklistApp({ userProfile, currentUser }) {
       { id: 'wake-up', icon: 'alarm_on', label: 'Wake-Up', widget: 'wakeup' },
       { id: 'handover', icon: 'history_edu', label: 'Handover Log', widgets: ['handover-daily', 'team-handovers'] },
       { id: 'shift-report', icon: 'assignment', label: 'Shift Report', always: true },
+      { id: 'dagens-tal', icon: 'summarize', label: 'Dagens Tal', always: true },
       { id: 'friends-benefits', icon: 'card_membership', label: 'Friends Benefits', always: true },
     ];
     return items.filter((item) => {

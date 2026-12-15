@@ -24,6 +24,9 @@ export default defineConfig({
             if (id.includes('leaflet') || id.includes('react-leaflet')) {
               return 'vendor_map';
             }
+            if (id.includes('pdfjs-dist') || id.includes('pdf-lib') || id.includes('/pako/')) {
+              return 'vendor_pdf';
+            }
             return 'vendor';
           }
         }
